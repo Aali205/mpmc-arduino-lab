@@ -45,9 +45,11 @@ if (!existsSync(cliExe)) {
   const res = await fetch(CLI_URL);
   if (!res.ok || !res.body) throw new Error(`download failed: HTTP ${res.status}`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(zip));
-  // Expand-Archive is always present on Windows (tar may resolve to GNU tar, which cannot read zip)
-  execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${cliDir}' -Force`], { stdio: 'inherit' });
+  // Windows ships bsdtar, which reads zip. Use it by absolute path: a `tar` on PATH may be GNU tar (no zip support).
+  const bsdtar = join(process.env.SystemRoot ?? 'C:\Windows', 'System32', 'tar.exe');
+  execFileSync(bsdtar, ['-xf', zip, '-C', cliDir], { stdio: 'inherit' });
   rmSync(zip);
+  if (!existsSync(cliExe)) throw new Error(`extraction produced no ${cliExe}`);
   console.log(`arduino-cli ${CLI_VERSION} → ${cliDir}`);
 } else {
   console.log(`arduino-cli already at ${cliExe}`);
