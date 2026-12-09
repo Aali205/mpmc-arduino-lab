@@ -3,13 +3,21 @@
  * toolchain and behaves correctly on the emulated Mega 2560 with ideal
  * wiring injected directly (buttons → pin inputs, pot/LDR → ADC voltage).
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeAll, describe as vitestDescribe, expect, it } from 'vitest';
 import { EXPERIMENTS, experimentById } from '../src/experiments/catalog';
 import { Bench, compileFile } from './helpers/bench';
+
+// The plain-text solutions are not in the public repository (only the encrypted
+// vault is), so on a checkout without sketches/solutions/ this whole file is skipped.
+const HAVE_SOLUTIONS = existsSync(resolve(__dirname, '..', 'sketches', 'solutions'));
+const describe = HAVE_SOLUTIONS ? vitestDescribe : vitestDescribe.skip;
 
 const hexes = new Map<number, string>();
 
 beforeAll(async () => {
+  if (!HAVE_SOLUTIONS) return;
   for (const e of EXPERIMENTS) {
     hexes.set(e.id, await compileFile(`sketches/solutions/${e.solutionFile}`));
   }
