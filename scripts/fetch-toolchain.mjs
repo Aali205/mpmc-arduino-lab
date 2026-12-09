@@ -46,7 +46,7 @@ if (!existsSync(cliExe)) {
   if (!res.ok || !res.body) throw new Error(`download failed: HTTP ${res.status}`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(zip));
   // Windows ships bsdtar, which reads zip. Use it by absolute path: a `tar` on PATH may be GNU tar (no zip support).
-  const bsdtar = join(process.env.SystemRoot ?? 'C:\Windows', 'System32', 'tar.exe');
+  const bsdtar = join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe');
   execFileSync(bsdtar, ['-xf', zip, '-C', cliDir], { stdio: 'inherit' });
   rmSync(zip);
   if (!existsSync(cliExe)) throw new Error(`extraction produced no ${cliExe}`);

@@ -1,0 +1,5 @@
+# store text with LF; Windows checkouts get LF too (editors and Node are fine with it)
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.enc text
