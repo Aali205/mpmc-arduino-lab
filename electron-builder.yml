@@ -1,0 +1,59 @@
+# Windows installer for the MPMC Arduino Lab.
+#   npm run pack        → dist/MPMC Arduino Lab Setup <version>.exe
+#
+# Per-user NSIS installer: no administrator rights, installs under
+# %LOCALAPPDATA%\Programs\MPMC Arduino Lab, works fully offline.
+appId: edu.mpmc.arduino-lab
+productName: MPMC Arduino Lab
+copyright: MPMC course · FOSS components, see THIRD_PARTY_LICENSES.md
+directories:
+  output: dist
+  buildResources: resources
+
+# The compiled app (electron-vite writes to out/). Never the sketches/ folder:
+# the plain-text solutions must not ship — only the encrypted assets/solutions.enc.
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+asar: true
+
+extraResources:
+  - from: vendor/arduino-cli
+    to: vendor/arduino-cli
+  - from: vendor/arduino-data
+    to: vendor/arduino-data
+    filter:
+      - '**/*'
+      - '!staging/**'
+      - '!tmp/**'
+      - '!library_index.json*'
+      - '!packages/arduino/tools/arduinoOTA/**'
+      - '!packages/arduino/tools/avrdude/**'
+  - from: assets
+    to: assets
+  - from: THIRD_PARTY_LICENSES.md
+    to: THIRD_PARTY_LICENSES.md
+  - from: docs/TEACHER_GUIDE.md
+    to: TEACHER_GUIDE.md
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: resources/icon.png
+  # no code-signing certificate: SmartScreen shows the "unknown publisher" prompt once
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MPMC Arduino Lab
+  artifactName: ${productName} Setup ${version}.${ext}
+  deleteAppDataOnUninstall: false
+  installerLanguages: [en_US, ar_SA]
+  multiLanguageInstaller: true

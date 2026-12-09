@@ -1,0 +1,183 @@
+# MPMC Arduino Lab
+
+Offline desktop simulator of the Arduino Mega 2560 for the Microprocessors &
+Microcontrollers course. Student code is compiled with the real Arduino
+toolchain (arduino-cli + avr-gcc, `arduino:avr:mega`) and executed on an
+emulated ATmega2560 (avr8js).
+
+## Download / التحميل
+
+**Windows installer:** <https://github.com/Aali205/mpmc-arduino-lab/releases/latest>
+— download `MPMC Arduino Lab Setup <version>.exe`, double-click, done. No
+administrator rights and no internet needed after that. Windows SmartScreen
+shows *unknown publisher* once: click **More info → Run anyway**.
+
+**مثبّت ويندوز:** من الرابط أعلاه حمّل ملف `Setup` وشغّله. لا يحتاج صلاحيات مدير
+ولا إنترنت بعد التثبيت. إذا ظهرت رسالة SmartScreen اضغط **More info ← Run anyway**.
+
+The installer is built by GitHub Actions (`.github/workflows/build.yml`) on
+every push; pushing a tag `vX.Y.Z` publishes it on the Releases page.
+
+## Build from source
+
+```powershell
+npm ci
+npm run fetch:toolchain      # arduino-cli 1.6.0 + arduino:avr 1.8.8 → vendor/ (~250 MB download)
+npm test
+npm run dev                  # run the app
+npm run pack                 # dist/MPMC Arduino Lab Setup <version>.exe
+```
+
+The teacher solutions are **not** in this repository: only the encrypted
+`assets/solutions.enc` is. To re-encrypt your own `sketches/solutions/*.ino`
+set `MPMC_TEACHER_PASSCODE` and run `npm run encrypt:solutions`.
+
+## Status: Milestone 6 — Installer, offline check, teacher guide
+
+- `npm run pack` builds `dist/MPMC Arduino Lab Setup <version>.exe`: a per-user
+  NSIS installer (no admin rights, installs under `%LOCALAPPDATA%\Programs`,
+  desktop + Start-menu shortcut, English/Arabic installer UI). Config in
+  `electron-builder.yml`; app icon drawn by `npm run gen:icon`.
+- The installer carries arduino-cli, the `arduino:avr` core and avr-gcc
+  (`resources/vendor`), the encrypted solutions (`resources/assets`), the
+  licences and the teacher guide. It leaves out the plain-text `sketches/`,
+  avrdude, arduinoOTA and the 60 MB library index.
+- Build with the real teacher passcode: set `MPMC_TEACHER_PASSCODE`, run
+  `npm run encrypt:solutions`, then `npm run pack`.
+- `docs/TEACHER_GUIDE.md`: bilingual guide (install, teacher mode, exam mode,
+  building). It is also installed next to the app as `resources/TEACHER_GUIDE.md`.
+- `scripts/verify-installed.ps1` checks an installed copy: files present (and no
+  plain-text solutions), a compile with the shipped toolchain behind a dead
+  HTTP proxy, and that the app window opens (screenshot in `.tmp/`).
+- Offline: the app never opens a network connection. The toolchain runs with
+  the updater and metrics disabled, the renderer's CSP allows only `'self'`,
+  and the smoke test can run with a dead HTTP proxy to prove compiles need no network.
+
+## Milestone 5 — Teacher mode, locked solutions, exam mode
+
+- **Encrypted solutions.** The 10 solution sketches are shipped only as
+  `assets/solutions.enc`: AES-256-GCM, key derived from the teacher passcode
+  with PBKDF2-SHA256 (310 000 iterations). The passcode is never stored; a wrong
+  one simply fails to decrypt. Decryption happens in the main process and the
+  renderer receives one sketch at a time.
+  - build it with `npm run encrypt:solutions` (reads `sketches/solutions/*.ino`,
+    passcode from `MPMC_TEACHER_PASSCODE`; without it the development passcode
+    `mpmc2026` is used and a warning printed). Run it after editing a solution.
+  - the plaintext `sketches/` folder must not be shipped (Milestone 6 excludes it).
+- **Teacher mode** (🔒 Teacher button): passcode dialog with 5-attempt /
+  30 s lockout; while unlocked the Solution button loads the sketch, the exam
+  can be configured, results are listed, and the passcode can be changed
+  (writes a re-encrypted vault to `%APPDATA%\MPMC Arduino Lab\solutions.enc`,
+  which then takes precedence on that PC; delete it to go back to the build passcode).
+  Locks again on Lock or when the app closes.
+- **Exam mode**: teacher sets the allowed experiments, how many each student
+  gets at random, the duration and whether the circuit diagram is allowed.
+  The student enters name + ID; the sidebar shows only the assigned experiments,
+  Auto-wire and Solution are off, a countdown runs in a red bar, and the exam
+  survives a reload. Submit (or time-out) re-checks every assigned circuit,
+  scores 1 point for correct wiring + 1 for a sketch that compiled and ran, and
+  writes `%APPDATA%\MPMC Arduino Lab\exam-results\<time>_<id>_<name>.json`
+  with the sketches and circuits for the teacher to grade. Practice work is untouched.
+- the packaged app has no menu and no DevTools.
+
+## Milestone 4 — Experiments UI
+
+Milestone 4 gives the app its real front-end, modelled on the course's web prototype:
+
+- three columns: experiments sidebar (EN + AR names, ✓ when wiring passed and
+  the sketch ran), centre experiment card (description, parts, pins, 4 steps,
+  Circuit diagram / Check wiring / Auto-wire / Unplug all) + bench + wiring
+  messages + pin plotter (last 6 s, 0–255) + pin cards, right column with round
+  Verify / Upload / Stop buttons, New sketch, Solution, tabbed CodeMirror editor
+  (C++ colours, line numbers, compiler errors underlined), status strip,
+  compiler output and Serial Monitor (Autoscroll + Clear)
+- Arabic (RTL, default) / English toggle in the header (`src/renderer/i18n.ts`);
+  every label, hint and warning is bilingual
+- schematic view per experiment (`src/renderer/schematic.ts`)
+- circuit and sketch are remembered per experiment (localStorage)
+- Exam mode button is present but disabled until Milestone 5
+
+Milestone 3 adds the breadboard workbench (`src/circuit/`, `src/renderer/workbench/`):
+
+- half-size breadboard (30 columns, rails tied to 5V/GND) next to the Mega
+  headers; parts bin (resistor 220/330/1k/10k, LED in 4 colours, button, pot,
+  buzzer, LDR); click-to-place, drag, R to rotate, Del, undo/redo, wires by
+  clicking two holes/pins; circuit saved in localStorage
+- netlist by union-find over strips / rails / header pins (`netlist.ts`)
+- resistive DC solver (`solver.ts`): LED current → brightness, PWM duty scales
+  it, buzzer tone from the pin frequency, input-pin voltages, floating-input
+  detection, 5V–GND short, pin overload, **LED burn-out without a resistor**
+- topology wiring check per experiment with bilingual messages (`checker.ts`,
+  `src/experiments/wiring.ts`): missing / extra parts, wrong value or colour,
+  reversed LED, LED without resistor, button on one strip, pot wired from an
+  end leg, missing pull-down …
+- Auto-wire (ideal layout) and Unplug all; buzzer sound through Web Audio;
+  interactive button (mouse or Space), pot knob (drag), room-light slider for the LDR
+- `tests/circuit.test.ts`: netlist, solver and checker unit tests
+- `scripts/smoke-cdp.mjs`: 5 end-to-end scenarios in the real window
+
+Milestone 2 (PWM, ADC, buttons):
+
+- `PinMonitor` (duty cycle, frequency, edge intervals) shared by tests and UI
+- the 10 course solutions in `sketches/solutions/` (plain text until Milestone 5
+  encrypts them) and their catalogue in `src/experiments/catalog.ts`
+- `tests/solutions.integration.test.ts`: every solution compiles with the real
+  toolchain and behaves correctly with ideal wiring injected directly
+  (buttons → pin inputs, pot/LDR → ADC voltage): PWM on Timer0 OC0A at 976 Hz,
+  ADC → duty mapping, tone() at 1000 Hz, debounce, traffic-light timing, …
+- virtual inputs in the UI: sketch picker, hold-button for pin 8 (mouse or
+  Space), A0 voltage slider, live pin cards (level · duty · frequency)
+
+Milestone 1 (engine proof):
+
+- bundled `arduino-cli` 1.6.0 + `arduino:avr` 1.8.8 core compile sketches offline (`vendor/`)
+- real compiler errors with file/line/column
+- ATmega2560 emulation: 256 KB flash, 8 KB SRAM, 22-bit PC, ports A–L,
+  timers 0–5 with output-compare pins, USART0, 16-channel ADC (MUX5)
+- Arduino pin → port/bit/timer map generated from the core's `pins_arduino.h`
+- minimal UI: editor, Verify / Upload / Stop, pin-13 LED, Serial Monitor,
+  real-time pacing (1 simulated s ≈ 1 real s) with a speed read-out
+
+## Run
+
+```powershell
+npm install
+npm run dev
+```
+
+`npm run dev` starts Electron with hot reload. Other scripts:
+
+| Script | What it does |
+|---|---|
+| `npm test` | Vitest: pin map, ATmega2560 config, Intel HEX, circuit (netlist/solver/checker), Blink integration, all 10 solutions (compile + emulate; hex cached in `.tmp/hex-cache`) |
+| `npm run typecheck` | strict TypeScript for main/preload/renderer |
+| `npm run build` | production bundles in `out/` |
+| `npm run gen:pinmap` | regenerate `src/emulator/pinmap.generated.ts` from the bundled core |
+
+Dev-only smoke check of the real window (DevTools protocol):
+
+```powershell
+$env:MPMC_REMOTE_DEBUG_PORT = "9333"; npm run dev
+```
+
+```powershell
+node scripts/smoke-cdp.mjs 9333 --close
+```
+
+## Layout
+
+```
+src/main/       Electron main process (window, IPC to the compiler)
+src/preload/    typed contextBridge (window.mpmc)
+src/renderer/   UI (main.ts, i18n, editor, plotter, schematic), workbench/ (store, SVG drawing, interaction), simWorker.ts (emulator + circuit solver in a Web Worker)
+src/circuit/    geometry, parts, netlist, solver, wiring checker
+src/compiler/   arduino-cli wrapper (Node only)
+src/emulator/   ATmega2560 config, board, pin map, pin monitor, Intel HEX
+src/experiments/ experiment catalogue (pins, titles EN/AR), expected circuits + ideal wiring
+src/shared/     types shared across processes
+vendor/         arduino-cli + arduino-data (core, avr-gcc) — bundled, offline
+sketches/       Blink demo + the 10 solution sketches (tests + UI picker)
+tests/          Vitest
+```
+
+Third-party licences: see `THIRD_PARTY_LICENSES.md`.

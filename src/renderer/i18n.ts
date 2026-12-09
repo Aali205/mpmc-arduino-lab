@@ -1,0 +1,196 @@
+/**
+ * Bilingual UI strings (Arabic default, RTL) and the language toggle.
+ * Elements carry data-i18n="key" (text) or data-i18n-title="key" (tooltip).
+ */
+export type Lang = 'en' | 'ar';
+
+export interface Msg {
+  en: string;
+  ar: string;
+}
+
+const LANG_KEY = 'mpmc.lang';
+
+export const S = {
+  appTitle: { en: 'MPMC Lab Simulator', ar: 'MPMC Lab Simulator' },
+  appSubtitle: { en: 'Arduino practice bench · محاكي تجارب الأردوينو', ar: 'محاكي تجارب الأردوينو · Arduino practice bench' },
+  board: { en: 'Board', ar: 'اللوحة' },
+  sound: { en: 'Sound', ar: 'الصوت' },
+  examMode: { en: 'Exam mode', ar: 'وضع الامتحان' },
+  langToggle: { en: 'عربي', ar: 'English' },
+  experiments: { en: 'Experiments', ar: 'التجارب' },
+  experiment: { en: 'Experiment', ar: 'التجربة' },
+  parts: { en: 'Parts', ar: 'القطع' },
+  pins: { en: 'Pins', ar: 'الأرجل' },
+  steps: { en: 'Steps', ar: 'الخطوات' },
+  step1: { en: 'Open the circuit diagram and read it.', ar: 'افتح المخطط الكهربائي واقرأه.' },
+  step2: { en: 'Wire the parts on the breadboard, then check the wiring.', ar: 'وصّل القطع على لوحة التجارب ثم افحص التوصيل.' },
+  step3: { en: 'Write the sketch in the editor.', ar: 'اكتب الكود في المحرر.' },
+  step4: { en: 'Upload and watch the bench; use the Serial Monitor when needed.', ar: 'ارفع الكود وراقب اللوحة؛ استعمل شاشة Serial عند الحاجة.' },
+  circuitDiagram: { en: 'Circuit diagram', ar: 'المخطط الكهربائي' },
+  checkWiring: { en: 'Check wiring', ar: 'فحص التوصيل' },
+  autoWire: { en: 'Auto-wire', ar: 'توصيل تلقائي' },
+  unplugAll: { en: 'Unplug all', ar: 'فك الكل' },
+  bench: { en: 'Bench', ar: 'لوحة التجارب' },
+  notRunning: { en: 'Not running', ar: 'متوقف' },
+  running: { en: 'Running', ar: 'يعمل' },
+  binResistor: { en: 'Resistor', ar: 'مقاومة' },
+  binLed: { en: 'LED', ar: 'ليد' },
+  binButton: { en: 'Button', ar: 'زر' },
+  binPot: { en: 'Pot 10k', ar: 'مقاومة متغيرة' },
+  binBuzzer: { en: 'Buzzer', ar: 'بازر' },
+  binLdr: { en: 'LDR', ar: 'مقاومة ضوئية' },
+  undo: { en: 'Undo', ar: 'تراجع' },
+  redo: { en: 'Redo', ar: 'إعادة' },
+  rotate: { en: 'Rotate', ar: 'تدوير' },
+  delete: { en: 'Delete', ar: 'حذف' },
+  hintIdle: {
+    en: 'Click a part in the bin, then click the breadboard. Click a hole or a header pin to start a wire. R rotates, Del deletes, Esc cancels.',
+    ar: 'انقر قطعة من الصندوق ثم انقر على اللوحة. انقر ثقباً أو رجل اللوحة لبدء سلك. R للتدوير، Del للحذف، Esc للإلغاء.',
+  },
+  hintPlace: { en: 'Move over the breadboard and click to place (R to rotate, Esc to cancel).', ar: 'حرّك فوق اللوحة وانقر للتثبيت (R للتدوير، Esc للإلغاء).' },
+  hintWire: { en: 'Click the other hole or header pin to finish the wire (Esc to cancel).', ar: 'انقر الثقب أو الرجل الأخرى لإنهاء السلك (Esc للإلغاء).' },
+  holdButton: { en: 'Hold button (or Space)', ar: 'اضغط الزر (أو مسطرة المسافة)' },
+  roomLight: { en: 'Room light', ar: 'إضاءة الغرفة' },
+  potHint: { en: 'Drag a pot knob up/down to turn it.', ar: 'اسحب مقبض المقاومة المتغيرة لأعلى/أسفل لتدويره.' },
+  wiring: { en: 'Wiring', ar: 'التوصيل' },
+  notChecked: { en: 'Not checked yet.', ar: 'لم يُفحص بعد.' },
+  idealPlaced: { en: 'Ideal wiring placed.', ar: 'تم وضع التوصيل النموذجي.' },
+  plotter: { en: 'Pin plotter (last 6 s, 0–255)', ar: 'راسم الأرجل (آخر 6 ثوانٍ، 0–255)' },
+  pinCards: { en: 'Pins (level · duty · frequency)', ar: 'الأرجل (المستوى · نسبة التشغيل · التردد)' },
+  simTime: { en: 'Sim time', ar: 'زمن المحاكاة' },
+  speed: { en: 'Speed', ar: 'السرعة' },
+  verify: { en: 'Verify', ar: 'تحقق' },
+  upload: { en: 'Upload', ar: 'رفع' },
+  stop: { en: 'Stop', ar: 'إيقاف' },
+  newSketch: { en: 'New sketch', ar: 'كود جديد' },
+  solution: { en: 'Solution', ar: 'الحل' },
+  solutionUnlockedNote: { en: 'Solutions are locked behind the teacher passcode from Milestone 5.', ar: 'تُقفل الحلول برمز المدرّس ابتداءً من المرحلة 5.' },
+  compilerOutput: { en: 'Compiler output', ar: 'مخرجات المترجم' },
+  serialMonitor: { en: 'Serial Monitor (9600 baud)', ar: 'شاشة Serial (9600 baud)' },
+  autoscroll: { en: 'Autoscroll', ar: 'تمرير تلقائي' },
+  clear: { en: 'Clear', ar: 'مسح' },
+  ready: { en: 'Ready', ar: 'جاهز' },
+  compiling: { en: 'Compiling for arduino:avr:mega…', ar: 'جارٍ الترجمة لـ arduino:avr:mega…' },
+  compiledIn: { en: 'Compiled in {s} s', ar: 'تمت الترجمة في {s} ث' },
+  compileFailed: { en: 'Compilation failed: {n} error(s)', ar: 'فشلت الترجمة: {n} خطأ' },
+  compilerError: { en: 'Compiler error: {m}', ar: 'خطأ في المترجم: {m}' },
+  loadedRunning: { en: 'Program loaded, running…', ar: 'تم تحميل البرنامج، يعمل…' },
+  stopped: { en: 'Stopped', ar: 'متوقف' },
+  emulatorError: { en: 'Emulator error: {m}', ar: 'خطأ في المحاكي: {m}' },
+  doneCompiling: { en: 'Done compiling in {s} s', ar: 'انتهت الترجمة في {s} ث' },
+  realTime: { en: '{x}× real time', ar: '{x}× الزمن الحقيقي' },
+  done: { en: 'Done', ar: 'منجز' },
+  burnedLed: { en: 'burned LED(s) on the board — double-click to replace.', ar: 'ليد محترق على اللوحة — انقر مرتين لاستبداله.' },
+  warnShort: { en: '⚠ 5V is shorted to GND!', ar: '⚠ قصر بين 5V والأرضي!' },
+  warnPinOver: { en: '⚠ Pin {p} is overloaded ({mA} mA) — it would be damaged.', ar: '⚠ الرجل {p} محمّلة فوق طاقتها ({mA} mA) — ستتلف.' },
+  warnLedOver: { en: '⚠ An LED has no series resistor ({mA} mA) — it burned out. Double-click it to replace.', ar: '⚠ ليد بدون مقاومة توالي ({mA} mA) — احترق. انقر عليه مرتين لاستبداله.' },
+  warnFloating: { en: '⚠ Pin {p} is floating: no pull-down/pull-up resistor, it reads random values.', ar: '⚠ الرجل {p} معلّقة: بدون مقاومة سحب تقرأ قيماً عشوائية.' },
+  floating: { en: 'FLOATING ⚠', ar: 'معلّقة ⚠' },
+  notDriven: { en: 'not driven', ar: 'غير مُقادة' },
+  input: { en: 'input', ar: 'إدخال' },
+  closeDiagram: { en: 'Close', ar: 'إغلاق' },
+  // --- teacher mode
+  teacher: { en: 'Teacher', ar: 'المدرّس' },
+  teacherMode: { en: 'Teacher mode', ar: 'وضع المدرّس' },
+  teacherUnlocked: { en: 'Teacher mode is on: solutions are visible.', ar: 'وضع المدرّس مفعّل: الحلول ظاهرة.' },
+  passcode: { en: 'Teacher passcode', ar: 'كلمة مرور المدرّس' },
+  unlock: { en: 'Unlock', ar: 'فتح' },
+  lockBtn: { en: 'Lock (exit teacher mode)', ar: 'قفل (الخروج من وضع المدرّس)' },
+  wrongPasscode: { en: 'Wrong passcode.', ar: 'كلمة المرور خاطئة.' },
+  tooManyAttempts: { en: 'Too many attempts. Try again in {s} s.', ar: 'محاولات كثيرة. حاول بعد {s} ثانية.' },
+  changePasscode: { en: 'Change passcode', ar: 'تغيير كلمة المرور' },
+  newPasscode: { en: 'New passcode (6+ characters)', ar: 'كلمة المرور الجديدة (6 أحرف فأكثر)' },
+  confirmPasscode: { en: 'Confirm new passcode', ar: 'تأكيد كلمة المرور الجديدة' },
+  passcodeMismatch: { en: 'The two passcodes differ.', ar: 'كلمتا المرور غير متطابقتين.' },
+  passcodeTooShort: { en: 'Use at least 6 characters.', ar: 'استعمل 6 أحرف على الأقل.' },
+  passcodeChanged: { en: 'Passcode changed. It is needed on this PC from now on.', ar: 'تم تغيير كلمة المرور. ستُطلب على هذا الجهاز من الآن.' },
+  customPasscodeNote: { en: 'This PC uses a passcode set in the app.', ar: 'هذا الجهاز يستعمل كلمة مرور مضبوطة من داخل التطبيق.' },
+  solutionLocked: { en: 'Locked: teacher passcode needed', ar: 'مقفل: يتطلب كلمة مرور المدرّس' },
+  // --- exam settings (teacher)
+  examSettings: { en: 'Exam settings', ar: 'إعدادات الامتحان' },
+  examExperiments: { en: 'Experiments allowed in the exam', ar: 'التجارب المسموح بها في الامتحان' },
+  examPick: { en: 'Experiments per student (0 = all selected)', ar: 'عدد التجارب لكل طالب (0 = كل المحدد)' },
+  examMinutes: { en: 'Duration (minutes)', ar: 'المدة (دقائق)' },
+  examAllowDiagram: { en: 'Allow the circuit diagram during the exam', ar: 'السماح بالمخطط الكهربائي أثناء الامتحان' },
+  save: { en: 'Save', ar: 'حفظ' },
+  saved: { en: 'Saved.', ar: 'تم الحفظ.' },
+  examResults: { en: 'Exam results on this PC', ar: 'نتائج الامتحانات على هذا الجهاز' },
+  openFolder: { en: 'Open folder', ar: 'فتح المجلد' },
+  refresh: { en: 'Refresh', ar: 'تحديث' },
+  noResults: { en: 'No results yet.', ar: 'لا توجد نتائج بعد.' },
+  student: { en: 'Student', ar: 'الطالب' },
+  studentId: { en: 'Student ID', ar: 'الرقم الجامعي' },
+  date: { en: 'Date', ar: 'التاريخ' },
+  score: { en: 'Score', ar: 'الدرجة' },
+  // --- exam (student)
+  startExam: { en: 'Start exam', ar: 'بدء الامتحان' },
+  examIntro: { en: 'You will get {n} experiment(s) and {m} minutes. Auto-wire and solutions are off. The exam is submitted automatically when time runs out.', ar: 'ستحصل على {n} تجربة/تجارب و{m} دقيقة. التوصيل التلقائي والحلول معطّلة. يُسلَّم الامتحان تلقائياً عند انتهاء الوقت.' },
+  studentName: { en: 'Full name', ar: 'الاسم الكامل' },
+  fillStudent: { en: 'Enter your name and student ID.', ar: 'أدخل اسمك ورقمك الجامعي.' },
+  submitExam: { en: 'Submit exam', ar: 'تسليم الامتحان' },
+  examBanner: { en: 'EXAM', ar: 'امتحان' },
+  timeLeft: { en: 'left', ar: 'متبقٍ' },
+  confirmSubmit: { en: 'Submit the exam now? You cannot change anything afterwards.', ar: 'تسليم الامتحان الآن؟ لن تتمكن من التعديل بعد ذلك.' },
+  examSubmitted: { en: 'Exam submitted', ar: 'تم تسليم الامتحان' },
+  examTimeout: { en: 'Time is up: the exam was submitted automatically.', ar: 'انتهى الوقت: تم تسليم الامتحان تلقائياً.' },
+  scoreLine: { en: 'Wiring {w}/{n} · Sketch ran {r}/{n} · Total {t}/{max}', ar: 'التوصيل {w}/{n} · تشغيل الكود {r}/{n} · المجموع {t}/{max}' },
+  savedTo: { en: 'Saved to: {p}', ar: 'حُفظ في: {p}' },
+  saveFailed: { en: 'Could not save the result file: {m}', ar: 'تعذّر حفظ ملف النتيجة: {m}' },
+  cancel: { en: 'Cancel', ar: 'إلغاء' },
+  close: { en: 'Close', ar: 'إغلاق' },
+  examAutoWireOff: { en: 'Auto-wire is disabled during the exam.', ar: 'التوصيل التلقائي معطّل أثناء الامتحان.' },
+  examDiagramOff: { en: 'The circuit diagram is not available during the exam.', ar: 'المخطط الكهربائي غير متاح أثناء الامتحان.' },
+  examExpOf: { en: 'Exam experiment {i} of {n}', ar: 'تجربة الامتحان {i} من {n}' },
+} satisfies Record<string, Msg>;
+
+export type StringKey = keyof typeof S;
+
+let lang: Lang = (localStorage.getItem(LANG_KEY) as Lang | null) ?? 'ar';
+
+export function getLang(): Lang {
+  return lang;
+}
+
+export function otherLang(): Lang {
+  return lang === 'ar' ? 'en' : 'ar';
+}
+
+export function t(key: StringKey, vars: Record<string, string | number> = {}): string {
+  return fill(S[key][lang], vars);
+}
+
+export function tm(m: Msg): string {
+  return m[lang];
+}
+
+export function fill(s: string, vars: Record<string, string | number>): string {
+  return s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));
+}
+
+const listeners = new Set<(l: Lang) => void>();
+
+export function onLangChange(fn: (l: Lang) => void): void {
+  listeners.add(fn);
+}
+
+export function setLang(l: Lang): void {
+  lang = l;
+  localStorage.setItem(LANG_KEY, l);
+  applyI18n();
+  for (const fn of listeners) fn(l);
+}
+
+/** Apply the current language to the static DOM. */
+export function applyI18n(root: ParentNode = document): void {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  for (const el of root.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    const key = el.dataset['i18n'] as StringKey;
+    if (S[key]) el.textContent = S[key][lang];
+  }
+  for (const el of root.querySelectorAll<HTMLElement>('[data-i18n-title]')) {
+    const key = el.dataset['i18nTitle'] as StringKey;
+    if (S[key]) el.title = S[key][lang];
+  }
+}

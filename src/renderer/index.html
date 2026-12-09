@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ws://localhost:* http://localhost:*"
+    />
+    <title>MPMC Lab Simulator</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="6" y="6" width="28" height="28" rx="6" fill="#0f766e" />
+          <rect x="12" y="12" width="16" height="16" rx="3" fill="#14b8a6" />
+          <path d="M2 14h4M2 20h4M2 26h4M34 14h4M34 20h4M34 26h4M14 2v4M20 2v4M26 2v4M14 34v4M20 34v4M26 34v4" stroke="#99f6e4" stroke-width="2" />
+        </svg>
+        <div>
+          <div class="brand-title" data-i18n="appTitle">MPMC Lab Simulator</div>
+          <div class="brand-sub" data-i18n="appSubtitle"></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <label class="select-label">
+          <span data-i18n="board"></span>
+          <select id="board-select" title="Only the Arduino Mega 2560 is supported">
+            <option value="mega">Arduino Mega 2560</option>
+          </select>
+        </label>
+        <label class="check-label"><input id="sound" type="checkbox" checked /> <span data-i18n="sound"></span></label>
+        <button id="btn-lang" class="ghost" data-i18n="langToggle"></button>
+        <button id="btn-teacher" class="ghost"><span class="lock">🔒</span> <span data-i18n="teacher"></span></button>
+        <button id="btn-exam" class="teal" data-i18n="examMode"></button>
+      </div>
+    </header>
+    <div id="exam-bar" class="exam-bar" hidden>
+      <span class="exam-tag" data-i18n="examBanner"></span>
+      <span id="exam-student"></span>
+      <span class="grow"></span>
+      <span class="exam-timer"><b id="exam-timer">--:--</b> <span data-i18n="timeLeft"></span></span>
+      <button id="btn-submit-exam" class="teal small" data-i18n="submitExam"></button>
+    </div>
+
+    <main class="app">
+      <aside class="sidebar card">
+        <div class="side-title" data-i18n="experiments"></div>
+        <ul id="exp-list" class="exp-list"></ul>
+      </aside>
+
+      <section class="centre">
+        <div class="card exp-card">
+          <div class="exp-head">
+            <span class="exp-num" id="exp-num">1</span>
+            <div class="exp-titles">
+              <div class="exp-title" id="exp-title"></div>
+              <div class="exp-title-alt" id="exp-title-alt"></div>
+            </div>
+            <span id="exp-done" class="done-badge" hidden></span>
+          </div>
+          <p class="exp-desc" id="exp-desc"></p>
+          <div class="exp-meta"><b data-i18n="parts"></b>: <span id="exp-parts"></span> · <b data-i18n="pins"></b>: <span id="exp-pins"></span></div>
+          <ol class="steps">
+            <li><span data-i18n="step1"></span></li>
+            <li><span data-i18n="step2"></span> <span id="exp-wiring" class="muted"></span></li>
+            <li><span data-i18n="step3"></span></li>
+            <li><span data-i18n="step4"></span></li>
+          </ol>
+          <div class="btn-row">
+            <button id="btn-diagram" class="teal" data-i18n="circuitDiagram"></button>
+            <button id="btn-check" data-i18n="checkWiring"></button>
+            <button id="btn-autowire" data-i18n="autoWire"></button>
+            <button id="btn-unplug" data-i18n="unplugAll"></button>
+          </div>
+          <div id="diagram" class="diagram" hidden></div>
+        </div>
+
+        <div class="card bench-card">
+          <div class="card-head">
+            <span data-i18n="bench"></span>
+            <span id="run-badge" class="badge" data-i18n="notRunning"></span>
+          </div>
+          <div class="bin" id="bin">
+            <div class="bin-group">
+              <button class="bin-item" data-kind="resistor" data-i18n="binResistor"></button>
+              <select id="res-value" title="Resistor value">
+                <option value="220">220 Ω</option>
+                <option value="330">330 Ω</option>
+                <option value="1000">1 kΩ</option>
+                <option value="10000">10 kΩ</option>
+              </select>
+            </div>
+            <div class="bin-group">
+              <button class="bin-item" data-kind="led" data-i18n="binLed"></button>
+              <select id="led-color" title="LED colour">
+                <option value="red">red</option>
+                <option value="green">green</option>
+                <option value="yellow">yellow</option>
+                <option value="blue">blue</option>
+              </select>
+            </div>
+            <button class="bin-item" data-kind="button" data-i18n="binButton"></button>
+            <button class="bin-item" data-kind="pot" data-i18n="binPot"></button>
+            <button class="bin-item" data-kind="buzzer" data-i18n="binBuzzer"></button>
+            <button class="bin-item" data-kind="ldr" data-i18n="binLdr"></button>
+            <div class="bin-group swatches" id="swatches" title="Wire colour"></div>
+            <div class="bin-group grow"></div>
+            <button id="btn-undo" class="small" data-i18n="undo"></button>
+            <button id="btn-redo" class="small" data-i18n="redo"></button>
+            <button id="btn-rotate" class="small" data-i18n="rotate"></button>
+            <button id="btn-delete" class="small" data-i18n="delete"></button>
+          </div>
+          <div class="canvas-wrap" dir="ltr">
+            <svg id="bench" xmlns="http://www.w3.org/2000/svg" aria-label="Workbench"></svg>
+          </div>
+          <div class="bench-controls">
+            <button id="btn-hold" class="hold"><span class="dot"></span> <span data-i18n="holdButton"></span></button>
+            <label class="slider">
+              <span data-i18n="roomLight"></span>
+              <input id="room-light" type="range" min="0" max="1" step="0.01" value="0.8" />
+              <span id="room-light-value" class="v">80%</span>
+            </label>
+            <span class="hint" data-i18n="potHint"></span>
+          </div>
+          <div id="mode-hint" class="hint"></div>
+          <div id="bench-warn" class="warn-strip" hidden></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span data-i18n="wiring"></span></div>
+          <div id="wiring-msgs" class="msgs muted"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span data-i18n="plotter"></span></div>
+          <canvas id="plot" class="plot"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span data-i18n="pinCards"></span>
+            <span class="stats-inline">
+              <span data-i18n="simTime"></span> <b id="sim-time">0.000 s</b> · <span data-i18n="speed"></span> <b id="sim-speed">—</b>
+            </span>
+          </div>
+          <div id="pin-cards" class="pin-cards"></div>
+        </div>
+      </section>
+
+      <section class="right">
+        <div class="run-row">
+          <button id="btn-verify" class="round" data-i18n-title="verify">✓</button>
+          <button id="btn-upload" class="round primary" data-i18n-title="upload">➜</button>
+          <button id="btn-stop" class="round" data-i18n-title="stop" disabled>■</button>
+          <span class="run-labels"><span data-i18n="verify"></span> · <span data-i18n="upload"></span> · <span data-i18n="stop"></span></span>
+          <span class="grow"></span>
+          <button id="btn-new" class="small" data-i18n="newSketch"></button>
+          <button id="btn-solution" class="small teal"><span id="solution-lock" class="lock">🔒</span> <span data-i18n="solution"></span></button>
+        </div>
+        <div class="card editor-card">
+          <div class="tabs"><span class="tab active" id="tab-name">sketch_blink.ino</span></div>
+          <div id="editor" class="editor" dir="ltr"><textarea id="code" spellcheck="false"></textarea></div>
+          <div class="status-strip"><span id="status" data-i18n="ready"></span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span data-i18n="compilerOutput"></span></div>
+          <pre id="compile-output" class="console" dir="ltr"></pre>
+        </div>
+        <div class="card serial-card">
+          <div class="card-head">
+            <span data-i18n="serialMonitor"></span>
+            <span class="row gap">
+              <label class="check-label"><input id="autoscroll" type="checkbox" checked /> <span data-i18n="autoscroll"></span></label>
+              <button id="btn-serial-clear" class="small" data-i18n="clear"></button>
+            </span>
+          </div>
+          <pre id="serial" class="console serial" dir="ltr"></pre>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="dlg-teacher" class="dlg">
+      <form method="dialog" class="dlg-body">
+        <h2 data-i18n="teacherMode"></h2>
+        <section id="teacher-locked">
+          <label class="field"><span data-i18n="passcode"></span><input id="passcode" type="password" autocomplete="off" dir="ltr" /></label>
+          <div id="teacher-error" class="err-line"></div>
+          <div class="btn-row end">
+            <button value="cancel" class="small" data-i18n="cancel"></button>
+            <button id="btn-unlock" type="button" class="teal small" data-i18n="unlock"></button>
+          </div>
+        </section>
+        <section id="teacher-unlocked" hidden>
+          <p class="ok-line" data-i18n="teacherUnlocked"></p>
+          <p id="custom-passcode-note" class="hint" data-i18n="customPasscodeNote" hidden></p>
+          <h3 data-i18n="examSettings"></h3>
+          <div id="exam-exp-list" class="exp-checks"></div>
+          <div class="field-row">
+            <label class="field"><span data-i18n="examPick"></span><input id="exam-pick" type="number" min="0" max="10" dir="ltr" /></label>
+            <label class="field"><span data-i18n="examMinutes"></span><input id="exam-minutes" type="number" min="1" max="600" dir="ltr" /></label>
+          </div>
+          <label class="check-label"><input id="exam-allow-diagram" type="checkbox" /> <span data-i18n="examAllowDiagram"></span></label>
+          <div class="btn-row">
+            <button id="btn-save-exam" type="button" class="teal small" data-i18n="save"></button>
+            <span id="exam-save-msg" class="hint"></span>
+          </div>
+          <h3 data-i18n="examResults"></h3>
+          <div class="btn-row">
+            <button id="btn-results-refresh" type="button" class="small" data-i18n="refresh"></button>
+            <button id="btn-results-folder" type="button" class="small" data-i18n="openFolder"></button>
+          </div>
+          <div id="results-list" class="results"></div>
+          <h3 data-i18n="changePasscode"></h3>
+          <div class="field-row">
+            <label class="field"><span data-i18n="newPasscode"></span><input id="passcode-new" type="password" autocomplete="off" dir="ltr" /></label>
+            <label class="field"><span data-i18n="confirmPasscode"></span><input id="passcode-new2" type="password" autocomplete="off" dir="ltr" /></label>
+          </div>
+          <div class="btn-row">
+            <button id="btn-change-passcode" type="button" class="small" data-i18n="changePasscode"></button>
+            <span id="passcode-msg" class="hint"></span>
+          </div>
+          <div class="btn-row end">
+            <button id="btn-lock" type="button" class="small" data-i18n="lockBtn"></button>
+            <button value="close" class="teal small" data-i18n="close"></button>
+          </div>
+        </section>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-exam-start" class="dlg">
+      <form method="dialog" class="dlg-body">
+        <h2 data-i18n="examMode"></h2>
+        <p id="exam-intro"></p>
+        <label class="field"><span data-i18n="studentName"></span><input id="student-name" type="text" autocomplete="off" maxlength="80" /></label>
+        <label class="field"><span data-i18n="studentId"></span><input id="student-id" type="text" autocomplete="off" maxlength="40" dir="ltr" /></label>
+        <div id="exam-start-error" class="err-line"></div>
+        <div class="btn-row end">
+          <button value="cancel" class="small" data-i18n="cancel"></button>
+          <button id="btn-start-exam" type="button" class="teal small" data-i18n="startExam"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-exam-done" class="dlg">
+      <form method="dialog" class="dlg-body">
+        <h2 data-i18n="examSubmitted"></h2>
+        <p id="exam-done-reason" class="hint"></p>
+        <p id="exam-done-score" class="ok-line"></p>
+        <p id="exam-done-path" class="hint" dir="ltr"></p>
+        <div class="btn-row end"><button value="close" class="teal small" data-i18n="close"></button></div>
+      </form>
+    </dialog>
+
+    <footer class="statusbar">
+      <span id="toolchain" class="muted"></span>
+    </footer>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

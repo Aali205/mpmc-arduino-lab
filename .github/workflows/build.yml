@@ -1,0 +1,73 @@
+# Builds the Windows installer on GitHub's servers and, for a version tag
+# (v0.1.0, v0.2.0, …), publishes it on the Releases page.
+#
+#   every push to main / pull request → typecheck, tests, installer as a workflow artifact
+#   push of a tag v*                  → the same, plus a GitHub Release with the .exe
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch Arduino toolchain (arduino-cli + arduino:avr core)
+        run: npm run fetch:toolchain
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests (includes a real compile with the fetched toolchain)
+        run: npm test
+
+      - name: Build installer
+        run: npm run pack
+
+      - name: Check the installer does not ship plain-text solutions
+        shell: pwsh
+        run: |
+          $hits = Get-ChildItem dist/win-unpacked -Recurse -Filter '*.ino' | Where-Object { $_.Name -match '^\d\d-' }
+          if ($hits) { $hits | ForEach-Object { Write-Error $_.FullName }; exit 1 }
+          Get-ChildItem dist/*.exe | ForEach-Object { "{0}  {1:N0} bytes" -f $_.Name, $_.Length }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MPMC-Arduino-Lab-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $exe = (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
+          $notes = @"
+          **MPMC Arduino Lab $tag** — offline Arduino Mega 2560 lab simulator (Windows, per-user install, no admin rights).
+
+          **Install:** download the ``Setup`` file below, double-click it. Windows SmartScreen will say *unknown publisher*: click **More info → Run anyway** (the installer is not code-signed).
+
+          **التثبيت:** حمّل ملف ``Setup`` أدناه وشغّله. إذا ظهرت رسالة SmartScreen اضغط **More info ← Run anyway**.
+          "@
+          gh release create $tag $exe --title "MPMC Arduino Lab $tag" --notes $notes

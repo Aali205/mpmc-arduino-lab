@@ -1,0 +1,923 @@
+import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
+import { WIRE_COLORS, type Circuit, type LedColor, type PartKind } from '../circuit/parts';
+import type { Warning } from '../circuit/solver';
+import type { PinSummary } from '../emulator/pinMonitor';
+import { EXPERIMENTS, experimentById, type Experiment } from '../experiments/catalog';
+import { formatRemaining, remainingMs, scoreExam, startSession, type ExamSession } from '../experiments/exam';
+import { EXPECTED, idealWiring } from '../experiments/wiring';
+import type { CompileResult, ExamConfig, ExamExperimentResult, ExamResult, MpmcBridge } from '../shared/ipc';
+import type { BenchReport, FromWorker, ToWorker } from '../shared/simProtocol';
+import { BuzzerAudio } from './audio';
+import { createEditor, type Editor } from './editor';
+import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
+import { PinPlotter } from './plotter';
+import { renderSchematic } from './schematic';
+import { WIRE_CSS } from './workbench/draw';
+import { WorkbenchStore } from './workbench/store';
+import { Workbench } from './workbench/workbench';
+
+declare global {
+  interface Window {
+    mpmc: MpmcBridge;
+  }
+}
+
+const CARD_PINS = [8, 9, 10, 11, 12, 13, 54];
+const KEY_EXP = 'mpmc.exp';
+const KEY_DONE = 'mpmc.done';
+const KEY_EXAM = 'mpmc.exam.session';
+const PLOT_COLORS = ['#14b8a6', '#f59e0b', '#60a5fa', '#f472b6', '#a3e635'];
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`missing #${id}`);
+  return el as T;
+};
+
+const btnVerify = $<HTMLButtonElement>('btn-verify');
+const btnUpload = $<HTMLButtonElement>('btn-upload');
+const btnStop = $<HTMLButtonElement>('btn-stop');
+const sound = $<HTMLInputElement>('sound');
+const pinCards = $<HTMLDivElement>('pin-cards');
+const compileOutput = $<HTMLPreElement>('compile-output');
+const serial = $<HTMLPreElement>('serial');
+const autoscroll = $<HTMLInputElement>('autoscroll');
+const status = $<HTMLSpanElement>('status');
+const toolchain = $<HTMLSpanElement>('toolchain');
+const simTime = $<HTMLElement>('sim-time');
+const simSpeed = $<HTMLElement>('sim-speed');
+const modeHint = $<HTMLDivElement>('mode-hint');
+const benchWarn = $<HTMLDivElement>('bench-warn');
+const wiringMsgs = $<HTMLDivElement>('wiring-msgs');
+const roomLight = $<HTMLInputElement>('room-light');
+const roomLightValue = $<HTMLSpanElement>('room-light-value');
+const resValue = $<HTMLSelectElement>('res-value');
+const ledColor = $<HTMLSelectElement>('led-color');
+const runBadge = $<HTMLSpanElement>('run-badge');
+const diagram = $<HTMLDivElement>('diagram');
+const btnHold = $<HTMLButtonElement>('btn-hold');
+const tabName = $<HTMLSpanElement>('tab-name');
+const btnSolution = $<HTMLButtonElement>('btn-solution');
+const btnAutowire = $<HTMLButtonElement>('btn-autowire');
+const btnDiagram = $<HTMLButtonElement>('btn-diagram');
+const btnTeacher = $<HTMLButtonElement>('btn-teacher');
+const btnExam = $<HTMLButtonElement>('btn-exam');
+const examBar = $<HTMLDivElement>('exam-bar');
+const examTimer = $<HTMLElement>('exam-timer');
+
+applyI18n();
+
+// ---------------------------------------------------------------- editor
+const editor: Editor = createEditor($<HTMLDivElement>('editor'));
+
+// ---------------------------------------------------------------- state
+let currentId = Number(localStorage.getItem(KEY_EXP) ?? '1') || 1;
+const done = new Set<number>(JSON.parse(localStorage.getItem(KEY_DONE) ?? '[]') as number[]);
+/** experiments whose last wiring check passed / whose sketch ran, this session or earlier */
+const wiringOk = new Set<number>();
+const ranOk = new Set<number>();
+let teacherUnlocked = false;
+/** the running exam, if any (persisted so a reload cannot escape it) */
+let exam: ExamSession | null = null;
+
+/** practice and exam work are stored under different keys so the exam starts clean */
+const keyCircuit = (id: number, inExam = exam !== null): string => `${inExam ? 'mpmc.exam' : 'mpmc'}.circuit.${id}`;
+const keySketch = (id: number, inExam = exam !== null): string => `${inExam ? 'mpmc.exam' : 'mpmc'}.sketch.${id}`;
+
+function sketchTemplate(e: Experiment): string {
+  return `// ${t('experiment')} ${e.id}: ${e.title.en}\n// ${e.title.ar}\n\nvoid setup() {\n  \n}\n\nvoid loop() {\n  \n}\n`;
+}
+
+function saveDone(): void {
+  localStorage.setItem(KEY_DONE, JSON.stringify([...done]));
+}
+
+function markProgress(): void {
+  if (exam) return;
+  if (wiringOk.has(currentId) && ranOk.has(currentId) && !done.has(currentId)) {
+    done.add(currentId);
+    saveDone();
+    renderSidebar();
+    renderCard();
+  }
+}
+
+const visibleExperiments = (): readonly Experiment[] => (exam ? EXPERIMENTS.filter((e) => exam!.experimentIds.includes(e.id)) : EXPERIMENTS);
+
+function renderSidebar(): void {
+  const list = $<HTMLUListElement>('exp-list');
+  list.replaceChildren(
+    ...visibleExperiments().map((e) => {
+      const li = document.createElement('li');
+      li.className = (e.id === currentId ? 'active ' : '') + (!exam && done.has(e.id) ? 'done' : '');
+      li.dataset['id'] = String(e.id);
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = String(e.id);
+      const titles = document.createElement('div');
+      const t1 = document.createElement('div');
+      t1.className = 't1';
+      t1.textContent = tm(e.title);
+      const t2 = document.createElement('div');
+      t2.className = 't2';
+      t2.textContent = e.title[otherLang()];
+      titles.append(t1, t2);
+      const chk = document.createElement('span');
+      chk.className = 'chk';
+      chk.textContent = '✓';
+      li.append(n, titles, chk);
+      li.addEventListener('click', () => selectExperiment(e.id));
+      return li;
+    }),
+  );
+}
+
+function pinLabel(pin: number): string {
+  return pin >= 54 ? `A${pin - 54}` : `D${pin}`;
+}
+
+function renderCard(): void {
+  const e = experimentById(currentId);
+  $('exp-num').textContent = String(e.id);
+  $('exp-title').textContent = tm(e.title);
+  $('exp-title-alt').textContent = e.title[otherLang()];
+  $('exp-desc').textContent = tm(e.description);
+  $('exp-parts').textContent = tm(e.partsList);
+  $('exp-pins').textContent = e.pins.map((p) => `${pinLabel(p.pin)} (${p.role})`).join(', ');
+  $('exp-wiring').textContent = tm(e.wiring);
+  const badge = $('exp-done');
+  if (exam) {
+    badge.hidden = false;
+    badge.textContent = t('examExpOf', { i: exam.experimentIds.indexOf(e.id) + 1, n: exam.experimentIds.length });
+  } else {
+    badge.hidden = !done.has(e.id);
+    badge.textContent = `✓ ${t('done')}`;
+  }
+  tabName.textContent = `sketch_${e.slug.replace(/-/g, '_')}.ino`;
+  if (!diagram.hidden) diagram.replaceChildren(renderSchematic(e.id));
+}
+
+function setWiringMessage(text: string, cls = 'msgs muted'): void {
+  wiringMsgs.textContent = text;
+  wiringMsgs.className = cls;
+}
+
+let lastCheck: CheckReport | null = null;
+
+function showCheck(rep: CheckReport | null): void {
+  lastCheck = rep;
+  if (!rep) {
+    setWiringMessage(t('notChecked'));
+    wb.setIssues([]);
+    return;
+  }
+  wiringMsgs.replaceChildren();
+  wiringMsgs.className = rep.ok ? 'msgs ok' : 'msgs err';
+  const items: Msg[] = rep.ok ? [OK_MESSAGE] : rep.issues.map((i) => i.msg);
+  for (const m of items) {
+    const row = document.createElement('div');
+    row.className = 'msg';
+    const main = document.createElement('div');
+    main.textContent = tm(m);
+    const alt = document.createElement('div');
+    alt.className = 'alt';
+    alt.lang = otherLang();
+    alt.dir = otherLang() === 'ar' ? 'rtl' : 'ltr';
+    alt.textContent = m[otherLang()];
+    row.append(main, alt);
+    wiringMsgs.appendChild(row);
+  }
+  wb.setIssues(rep.issues.flatMap((i) => i.partIds));
+}
+
+// ---------------------------------------------------------------- workbench + worker
+const store = new WorkbenchStore();
+const worker = new Worker(new URL('./simWorker.ts', import.meta.url), { type: 'module' });
+const send = (m: ToWorker): void => worker.postMessage(m);
+const audio = new BuzzerAudio();
+let currentMode = 'idle';
+
+const wb = new Workbench($<SVGSVGElement & HTMLElement>('bench'), store, {
+  onBench: (bench) => send({ type: 'setBench', bench }),
+  onMode: (mode) => {
+    currentMode = mode;
+    renderModeHint();
+  },
+});
+
+function renderModeHint(): void {
+  modeHint.textContent = currentMode === 'place' ? t('hintPlace') : currentMode === 'wire' ? t('hintWire') : t('hintIdle');
+}
+
+let circuitSendQueued = false;
+function circuitChanged(): void {
+  if (circuitSendQueued) return;
+  circuitSendQueued = true;
+  requestAnimationFrame(() => {
+    circuitSendQueued = false;
+    send({ type: 'setCircuit', circuit: store.circuit });
+    localStorage.setItem(keyCircuit(currentId), JSON.stringify(store.circuit));
+    $<HTMLButtonElement>('btn-undo').disabled = !store.canUndo;
+    $<HTMLButtonElement>('btn-redo').disabled = !store.canRedo;
+  });
+}
+store.onChange(circuitChanged);
+
+function readCircuit(key: string): Circuit {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as Circuit) : { parts: [], wires: [] };
+  } catch {
+    return { parts: [], wires: [] };
+  }
+}
+
+/** false until the first experiment is on screen: nothing to save before that */
+let booted = false;
+
+function selectExperiment(id: number): void {
+  if (running) stopSim();
+  if (booted) localStorage.setItem(keySketch(currentId), editor.getValue());
+  currentId = id;
+  localStorage.setItem(KEY_EXP, String(id));
+  const e = experimentById(id);
+  editor.setValue(localStorage.getItem(keySketch(id)) ?? sketchTemplate(e));
+  editor.clearDiagnostics();
+  store.replace(readCircuit(keyCircuit(id)));
+  diagram.hidden = true;
+  showCheck(null);
+  plotter.setSeries(e.pins.map((p, i) => ({ pin: p.pin, label: `${pinLabel(p.pin)} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
+  renderSidebar();
+  renderCard();
+  compileOutput.textContent = '';
+  setStatus(t('ready'));
+}
+
+// parts bin
+for (const b of document.querySelectorAll<HTMLButtonElement>('.bin-item')) {
+  b.addEventListener('click', () => {
+    const kind = b.dataset['kind'] as PartKind;
+    const params = kind === 'resistor' ? { value: Number(resValue.value) } : kind === 'led' ? { color: ledColor.value as LedColor } : {};
+    wb.beginPlace(kind, params);
+  });
+}
+{
+  const sw = $<HTMLDivElement>('swatches');
+  for (const c of WIRE_COLORS) {
+    const s = document.createElement('button');
+    s.className = 'swatch' + (c === wb.wireColor ? ' active' : '');
+    s.style.background = WIRE_CSS[c];
+    s.title = `${c} wire`;
+    s.dataset['color'] = c;
+    s.addEventListener('click', () => {
+      wb.wireColor = c;
+      for (const x of sw.children) x.classList.toggle('active', x === s);
+      if (store.selection?.kind === 'wire') store.recolorWire(store.selection.id, c);
+    });
+    sw.appendChild(s);
+  }
+}
+$('btn-undo').addEventListener('click', () => store.undo());
+$('btn-redo').addEventListener('click', () => store.redo());
+$('btn-rotate').addEventListener('click', () => {
+  if (store.selection?.kind === 'part') store.rotatePart(store.selection.id);
+});
+$('btn-delete').addEventListener('click', () => store.deleteSelected());
+$('btn-unplug').addEventListener('click', () => {
+  store.clear();
+  showCheck(null);
+});
+btnAutowire.addEventListener('click', () => {
+  if (exam) return;
+  store.replace(idealWiring(currentId));
+  showCheck(null);
+  setWiringMessage(t('idealPlaced'));
+});
+$('btn-check').addEventListener('click', () => {
+  const spec = EXPECTED[currentId];
+  if (!spec) return;
+  const rep = checkWiring(store.circuit, spec);
+  showCheck(rep);
+  if (rep.ok) {
+    wiringOk.add(currentId);
+    markProgress();
+  }
+});
+btnDiagram.addEventListener('click', () => {
+  if (exam && !exam.config.allowDiagram) return;
+  diagram.hidden = !diagram.hidden;
+  if (!diagram.hidden) diagram.replaceChildren(renderSchematic(currentId));
+});
+$('btn-new').addEventListener('click', () => {
+  editor.setValue(sketchTemplate(experimentById(currentId)));
+  editor.clearDiagnostics();
+});
+btnSolution.addEventListener('click', async () => {
+  if (exam) return;
+  if (!teacherUnlocked) {
+    openTeacherDialog();
+    return;
+  }
+  try {
+    editor.setValue(await window.mpmc.teacherSolution(currentId));
+    editor.clearDiagnostics();
+  } catch {
+    teacherUnlocked = false;
+    applyModeRestrictions();
+    openTeacherDialog();
+  }
+});
+$('btn-lang').addEventListener('click', () => setLang(otherLang()));
+onLangChange(() => {
+  renderSidebar();
+  renderCard();
+  renderModeHint();
+  if (lastCheck) showCheck(lastCheck);
+  else setWiringMessage(t('notChecked'));
+  for (const c of cards.values()) if (c.root.classList.contains('input')) c.lvl.textContent = t('input');
+  applyModeRestrictions();
+  renderExamBar();
+});
+
+function applyRoomLight(): void {
+  const v = Number(roomLight.value);
+  roomLightValue.textContent = `${Math.round(v * 100)}%`;
+  wb.setRoomLight(v);
+}
+roomLight.addEventListener('input', applyRoomLight);
+applyRoomLight();
+
+sound.addEventListener('change', () => audio.setEnabled(sound.checked));
+
+function holdButton(down: boolean): void {
+  btnHold.classList.toggle('pressed', down);
+  wb.pressAnyButton(down);
+}
+btnHold.addEventListener('mousedown', () => holdButton(true));
+btnHold.addEventListener('mouseup', () => holdButton(false));
+btnHold.addEventListener('mouseleave', () => {
+  if (btnHold.classList.contains('pressed')) holdButton(false);
+});
+
+const inEditor = (): boolean => {
+  const a = document.activeElement as HTMLElement | null;
+  return !!a && (a.closest('.editor') !== null || a.closest('dialog') !== null || a.tagName === 'SELECT' || a.tagName === 'INPUT');
+};
+window.addEventListener('keydown', (e) => {
+  if (inEditor()) return;
+  if (e.code === 'Space') {
+    if (!e.repeat) holdButton(true);
+    e.preventDefault();
+    return;
+  }
+  if (wb.onKey(e)) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && !inEditor()) {
+    holdButton(false);
+    e.preventDefault();
+  }
+});
+
+// ---------------------------------------------------------------- pin cards + plotter
+interface Card {
+  root: HTMLDivElement;
+  lamp: HTMLSpanElement;
+  lvl: HTMLSpanElement;
+  meta: HTMLSpanElement;
+}
+const cards = new Map<number, Card>();
+for (const pin of CARD_PINS) {
+  const root = document.createElement('div');
+  root.className = 'pin-card';
+  root.id = `pin-card-${pin}`;
+  const lamp = document.createElement('span');
+  lamp.className = 'lamp';
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = pinLabel(pin);
+  const lvl = document.createElement('span');
+  lvl.className = 'lvl';
+  lvl.textContent = '—';
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  root.append(lamp, name, lvl, meta);
+  pinCards.appendChild(root);
+  cards.set(pin, { root, lamp, lvl, meta });
+}
+
+const plotter = new PinPlotter($<HTMLCanvasElement>('plot'));
+
+function lampColor(duty: number): string {
+  const b = Math.max(0, Math.min(1, duty));
+  return `rgb(${Math.round(60 + 195 * b)}, ${Math.round(40 + 60 * b)}, ${Math.round(40 + 10 * b)})`;
+}
+
+const inputInfo = new Map<number, { volts: number; floating: boolean }>();
+
+function renderPinStats(tUs: number, pins: PinSummary[]): void {
+  const plotValues = new Map<number, number>();
+  for (const s of pins) {
+    const inp = inputInfo.get(s.pin);
+    const duty = s.level === 'input' ? 0 : s.duty;
+    plotValues.set(s.pin, s.level === 'input' ? (inp ? (inp.volts / 5) * 255 : 0) : duty * 255);
+    const c = cards.get(s.pin);
+    if (!c) continue;
+    c.lamp.style.background = lampColor(duty);
+    c.root.classList.toggle('input', s.level === 'input');
+    c.lvl.textContent = s.level === 'input' ? t('input') : s.level.toUpperCase();
+    if (s.level === 'input' && inp) {
+      c.meta.textContent = inp.floating ? t('floating') : `${inp.volts.toFixed(2)} V`;
+      c.root.classList.toggle('floating', inp.floating);
+    } else {
+      c.root.classList.remove('floating');
+      if (s.frequencyHz >= 20) {
+        c.meta.textContent = `${Math.round(duty * 100)}% · ${s.frequencyHz >= 1000 ? (s.frequencyHz / 1000).toFixed(2) + ' kHz' : Math.round(s.frequencyHz) + ' Hz'}`;
+      } else if (s.level === 'input') {
+        c.meta.textContent = t('notDriven');
+      } else {
+        c.meta.textContent = `${Math.round(duty * 100)}%`;
+      }
+    }
+    if (s.pin === 13) {
+      const led13 = document.getElementById('mega-led13');
+      if (led13) led13.style.fill = lampColor(duty);
+    }
+  }
+  plotter.push(tUs / 1e6, plotValues);
+}
+
+function warningText(w: Warning): string {
+  switch (w.kind) {
+    case 'short-5v-gnd':
+      return t('warnShort');
+    case 'pin-overcurrent':
+      return t('warnPinOver', { p: pinLabel(w.pin), mA: w.milliamps.toFixed(0) });
+    case 'led-overcurrent':
+      return t('warnLedOver', { mA: w.milliamps.toFixed(0) });
+  }
+}
+
+function renderBench(r: BenchReport): void {
+  wb.setBrightness(r.leds);
+  audio.update(r.buzzers);
+  inputInfo.clear();
+  for (const i of r.inputs) inputInfo.set(i.pin, { volts: i.volts, floating: i.floating });
+  if (r.burnedNow.length) store.setBurned(r.burnedNow);
+  const texts = r.warnings.map(warningText);
+  const burnedLeds = store.circuit.parts.filter((p) => p.kind === 'led' && p.burned);
+  if (burnedLeds.length && !r.warnings.some((w) => w.kind === 'led-overcurrent')) {
+    texts.push(`${burnedLeds.length} ${t('burnedLed')}`);
+  }
+  for (const i of r.inputs) if (i.floating) texts.push(t('warnFloating', { p: pinLabel(i.pin) }));
+  benchWarn.hidden = texts.length === 0;
+  benchWarn.replaceChildren(...texts.map((x) => Object.assign(document.createElement('div'), { textContent: x })));
+}
+
+// ---------------------------------------------------------------- run control
+let running = false;
+
+function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
+  status.textContent = text;
+  status.className = kind ? `status-${kind}` : '';
+}
+
+function setRunning(r: boolean): void {
+  running = r;
+  btnStop.disabled = !r;
+  btnUpload.disabled = r;
+  btnVerify.disabled = r;
+  runBadge.textContent = r ? t('running') : t('notRunning');
+  runBadge.classList.toggle('on', r);
+  if (!r) audio.silenceAll();
+}
+
+function stopSim(): void {
+  send({ type: 'stop' });
+  setRunning(false);
+  setStatus(t('stopped'));
+}
+
+worker.onmessage = (ev: MessageEvent<FromWorker>) => {
+  const m = ev.data;
+  switch (m.type) {
+    case 'loaded':
+      setStatus(t('loadedRunning'), 'ok');
+      break;
+    case 'pinstats':
+      renderPinStats(m.tUs, m.pins);
+      break;
+    case 'bench':
+      renderBench(m.report);
+      break;
+    case 'serial': {
+      serial.textContent += m.text;
+      if (serial.textContent && serial.textContent.length > 200_000) {
+        serial.textContent = serial.textContent.slice(-150_000);
+      }
+      if (autoscroll.checked) serial.scrollTop = serial.scrollHeight;
+      break;
+    }
+    case 'stats':
+      simTime.textContent = `${m.simTime.toFixed(3)} s`;
+      simSpeed.textContent = m.running ? t('realTime', { x: m.speed.toFixed(2) }) : t('stopped');
+      if (!m.running && running) setRunning(false);
+      break;
+    case 'error':
+      setStatus(t('emulatorError', { m: m.message }), 'err');
+      setRunning(false);
+      break;
+  }
+};
+
+// ---------------------------------------------------------------- compile / run
+function showCompileResult(r: CompileResult): void {
+  compileOutput.textContent = '';
+  const frag = document.createDocumentFragment();
+  if (r.ok) {
+    const ok = document.createElement('span');
+    ok.className = 'ok';
+    ok.textContent = `${t('doneCompiling', { s: (r.durationMs / 1000).toFixed(1) })}\n`;
+    frag.appendChild(ok);
+    frag.appendChild(document.createTextNode(r.sizeReport ?? ''));
+  } else {
+    for (const d of r.diagnostics.filter((d) => d.severity === 'error')) {
+      const line = document.createElement('span');
+      line.className = 'err';
+      line.textContent = `sketch.ino:${d.line}:${d.column}: error: ${d.message}\n`;
+      frag.appendChild(line);
+    }
+    frag.appendChild(document.createTextNode('\n' + r.output));
+  }
+  compileOutput.appendChild(frag);
+  editor.setDiagnostics(r.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ line: d.line, column: d.column, message: d.message })));
+}
+
+function examProgress(id: number): { compiled: boolean; ran: boolean } {
+  if (!exam) return { compiled: false, ran: false };
+  return (exam.progress[id] ??= { compiled: false, ran: false });
+}
+
+async function compile(): Promise<CompileResult | null> {
+  setStatus(t('compiling'));
+  compileOutput.textContent = '…';
+  localStorage.setItem(keySketch(currentId), editor.getValue());
+  try {
+    const r = await window.mpmc.compile(editor.getValue());
+    showCompileResult(r);
+    if (!r.ok) {
+      const n = r.diagnostics.filter((d) => d.severity === 'error').length;
+      setStatus(t('compileFailed', { n }), 'err');
+      return null;
+    }
+    setStatus(t('compiledIn', { s: (r.durationMs / 1000).toFixed(1) }), 'ok');
+    if (exam) {
+      examProgress(currentId).compiled = true;
+      saveExam();
+    }
+    return r;
+  } catch (err) {
+    setStatus(t('compilerError', { m: err instanceof Error ? err.message : String(err) }), 'err');
+    return null;
+  }
+}
+
+btnVerify.addEventListener('click', () => void compile());
+
+btnUpload.addEventListener('click', async () => {
+  btnUpload.disabled = true;
+  btnVerify.disabled = true;
+  const r = await compile();
+  if (!r?.hex) {
+    btnUpload.disabled = false;
+    btnVerify.disabled = false;
+    return;
+  }
+  serial.textContent = '';
+  simTime.textContent = '0.000 s';
+  simSpeed.textContent = '—';
+  plotter.clear();
+  send({ type: 'load', hex: r.hex });
+  send({ type: 'start' });
+  setRunning(true);
+  if (exam) {
+    examProgress(currentId).ran = true;
+    saveExam();
+  } else {
+    ranOk.add(currentId);
+    markProgress();
+  }
+});
+
+btnStop.addEventListener('click', stopSim);
+
+$('btn-serial-clear').addEventListener('click', () => {
+  serial.textContent = '';
+});
+
+// ---------------------------------------------------------------- teacher mode
+const dlgTeacher = $<HTMLDialogElement>('dlg-teacher');
+const passcodeInput = $<HTMLInputElement>('passcode');
+const teacherError = $<HTMLDivElement>('teacher-error');
+
+/** buttons and panels that depend on teacher / exam state */
+function applyModeRestrictions(): void {
+  document.body.classList.toggle('exam', exam !== null);
+  btnTeacher.classList.toggle('on', teacherUnlocked);
+  btnTeacher.querySelector('.lock')!.textContent = teacherUnlocked ? '🔓' : '🔒';
+  btnSolution.classList.toggle('locked', !teacherUnlocked);
+  btnSolution.title = teacherUnlocked ? t('solutionUnlockedNote') : t('solutionLocked');
+  btnSolution.hidden = exam !== null;
+  btnAutowire.disabled = exam !== null;
+  btnAutowire.title = exam ? t('examAutoWireOff') : '';
+  btnDiagram.disabled = exam !== null && !exam.config.allowDiagram;
+  btnDiagram.title = btnDiagram.disabled ? t('examDiagramOff') : '';
+  btnExam.hidden = exam !== null;
+  examBar.hidden = exam === null;
+}
+
+async function refreshTeacherDialog(): Promise<void> {
+  const st = await window.mpmc.teacherStatus();
+  teacherUnlocked = st.unlocked;
+  $('teacher-locked').hidden = st.unlocked;
+  $('teacher-unlocked').hidden = !st.unlocked;
+  $('custom-passcode-note').hidden = !st.customPasscode;
+  applyModeRestrictions();
+  if (st.unlocked) {
+    renderExamConfig(await window.mpmc.examGetConfig());
+    await renderResults();
+  }
+}
+
+function openTeacherDialog(): void {
+  teacherError.textContent = '';
+  passcodeInput.value = '';
+  void refreshTeacherDialog().then(() => {
+    dlgTeacher.showModal();
+    if (!teacherUnlocked) passcodeInput.focus();
+  });
+}
+btnTeacher.addEventListener('click', openTeacherDialog);
+
+async function tryUnlock(): Promise<void> {
+  const r = await window.mpmc.teacherUnlock(passcodeInput.value);
+  if (r.ok) {
+    passcodeInput.value = '';
+    await refreshTeacherDialog();
+    return;
+  }
+  teacherError.textContent = r.reason === 'locked' ? t('tooManyAttempts', { s: r.retryInSec }) : t('wrongPasscode');
+  passcodeInput.select();
+}
+$('btn-unlock').addEventListener('click', () => void tryUnlock());
+passcodeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    void tryUnlock();
+  }
+});
+$('btn-lock').addEventListener('click', async () => {
+  await window.mpmc.teacherLock();
+  dlgTeacher.close();
+  await refreshTeacherDialog();
+});
+$('btn-change-passcode').addEventListener('click', async () => {
+  const a = $<HTMLInputElement>('passcode-new').value;
+  const b = $<HTMLInputElement>('passcode-new2').value;
+  const msg = $('passcode-msg');
+  msg.className = 'err-line';
+  if (a.length < 6) {
+    msg.textContent = t('passcodeTooShort');
+    return;
+  }
+  if (a !== b) {
+    msg.textContent = t('passcodeMismatch');
+    return;
+  }
+  try {
+    await window.mpmc.teacherChangePasscode(a);
+    msg.className = 'ok-line';
+    msg.textContent = t('passcodeChanged');
+    $<HTMLInputElement>('passcode-new').value = '';
+    $<HTMLInputElement>('passcode-new2').value = '';
+    $('custom-passcode-note').hidden = false;
+  } catch (err) {
+    msg.textContent = err instanceof Error ? err.message : String(err);
+  }
+});
+
+function renderExamConfig(c: ExamConfig): void {
+  const list = $<HTMLDivElement>('exam-exp-list');
+  list.replaceChildren(
+    ...EXPERIMENTS.map((e) => {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = String(e.id);
+      cb.checked = c.experimentIds.includes(e.id);
+      const span = document.createElement('span');
+      span.textContent = `${e.id}. ${tm(e.title)}`;
+      label.append(cb, span);
+      return label;
+    }),
+  );
+  $<HTMLInputElement>('exam-pick').value = String(c.pick);
+  $<HTMLInputElement>('exam-minutes').value = String(c.minutes);
+  $<HTMLInputElement>('exam-allow-diagram').checked = c.allowDiagram;
+  $('exam-save-msg').textContent = '';
+}
+
+function readExamConfig(): ExamConfig {
+  const ids = [...$<HTMLDivElement>('exam-exp-list').querySelectorAll<HTMLInputElement>('input:checked')].map((i) => Number(i.value));
+  return {
+    experimentIds: ids,
+    pick: Number($<HTMLInputElement>('exam-pick').value) || 0,
+    minutes: Number($<HTMLInputElement>('exam-minutes').value) || 45,
+    allowDiagram: $<HTMLInputElement>('exam-allow-diagram').checked,
+  };
+}
+$('btn-save-exam').addEventListener('click', async () => {
+  await window.mpmc.examSetConfig(readExamConfig());
+  renderExamConfig(await window.mpmc.examGetConfig());
+  $('exam-save-msg').textContent = t('saved');
+});
+
+async function renderResults(): Promise<void> {
+  const box = $<HTMLDivElement>('results-list');
+  const rows = await window.mpmc.examList();
+  if (!rows.length) {
+    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: t('noResults') }));
+    return;
+  }
+  const table = document.createElement('table');
+  const head = table.createTHead().insertRow();
+  for (const k of ['date', 'student', 'studentId', 'experiments', 'score'] as const) {
+    const th = document.createElement('th');
+    th.textContent = t(k);
+    head.appendChild(th);
+  }
+  const body = table.createTBody();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = new Date(r.endedAt).toLocaleString();
+    tr.insertCell().textContent = r.student.name;
+    tr.insertCell().textContent = r.student.id;
+    tr.insertCell().textContent = r.experimentIds.join(', ');
+    tr.insertCell().textContent = `${r.score.total}/${r.score.max}${r.submitted === 'timeout' ? ' ⏱' : ''}`;
+  }
+  box.replaceChildren(table);
+}
+$('btn-results-refresh').addEventListener('click', () => void renderResults());
+$('btn-results-folder').addEventListener('click', () => void window.mpmc.examOpenFolder());
+
+// ---------------------------------------------------------------- exam mode
+const dlgExamStart = $<HTMLDialogElement>('dlg-exam-start');
+const dlgExamDone = $<HTMLDialogElement>('dlg-exam-done');
+let examConfigForStart: ExamConfig | null = null;
+let examTick: number | null = null;
+let submitting = false;
+
+function saveExam(): void {
+  if (exam) localStorage.setItem(KEY_EXAM, JSON.stringify(exam));
+  else localStorage.removeItem(KEY_EXAM);
+}
+
+function renderExamBar(): void {
+  if (!exam) return;
+  $('exam-student').textContent = `${exam.student.name} · ${exam.student.id}`;
+  const ms = remainingMs(exam);
+  examTimer.textContent = formatRemaining(ms);
+  examTimer.parentElement!.classList.toggle('low', ms < 5 * 60_000);
+}
+
+btnExam.addEventListener('click', async () => {
+  examConfigForStart = await window.mpmc.examGetConfig();
+  const n = examConfigForStart.pick > 0 ? Math.min(examConfigForStart.pick, examConfigForStart.experimentIds.length) : examConfigForStart.experimentIds.length;
+  $('exam-intro').textContent = t('examIntro', { n, m: examConfigForStart.minutes });
+  $('exam-start-error').textContent = '';
+  dlgExamStart.showModal();
+  $<HTMLInputElement>('student-name').focus();
+});
+
+$('btn-start-exam').addEventListener('click', () => {
+  const name = $<HTMLInputElement>('student-name').value.trim();
+  const id = $<HTMLInputElement>('student-id').value.trim();
+  if (!name || !id || !examConfigForStart) {
+    $('exam-start-error').textContent = t('fillStudent');
+    return;
+  }
+  dlgExamStart.close();
+  beginExam(startSession({ name, id }, examConfigForStart));
+});
+
+function beginExam(session: ExamSession): void {
+  if (running) stopSim();
+  // keep the practice sketch of the current experiment before switching key spaces
+  if (!exam) localStorage.setItem(keySketch(currentId, false), editor.getValue());
+  exam = session;
+  saveExam();
+  applyModeRestrictions();
+  renderExamBar();
+  if (examTick !== null) clearInterval(examTick);
+  examTick = window.setInterval(() => {
+    if (!exam) return;
+    renderExamBar();
+    if (remainingMs(exam) <= 0) void submitExam('timeout');
+  }, 1000);
+  selectExperiment(exam.experimentIds[0]!);
+}
+
+async function submitExam(reason: ExamResult['submitted']): Promise<void> {
+  if (!exam || submitting) return;
+  submitting = true;
+  if (examTick !== null) clearInterval(examTick);
+  examTick = null;
+  if (running) stopSim();
+  localStorage.setItem(keySketch(currentId), editor.getValue());
+  const session = exam;
+  const experiments: ExamExperimentResult[] = session.experimentIds.map((id) => {
+    const circuit = readCircuit(keyCircuit(id, true));
+    const spec = EXPECTED[id];
+    const rep = spec ? checkWiring(circuit, spec) : null;
+    const p = session.progress[id] ?? { compiled: false, ran: false };
+    return {
+      id,
+      wiringOk: rep?.ok ?? false,
+      issues: rep ? rep.issues.map((i) => i.msg.en) : [],
+      compiled: p.compiled,
+      ran: p.ran,
+      sketch: localStorage.getItem(keySketch(id, true)) ?? '',
+      circuit,
+    };
+  });
+  const result: ExamResult = {
+    student: session.student,
+    startedAt: session.startedAt,
+    endedAt: new Date().toISOString(),
+    submitted: reason,
+    config: session.config,
+    experiments,
+    score: scoreExam(experiments),
+    appVersion: __APP_VERSION__,
+  };
+  let pathLine: string;
+  try {
+    pathLine = t('savedTo', { p: (await window.mpmc.examSave(result)).path });
+  } catch (err) {
+    pathLine = t('saveFailed', { m: err instanceof Error ? err.message : String(err) });
+  }
+  // leave exam mode: forget the exam work and return to the practice state
+  for (const id of session.experimentIds) {
+    localStorage.removeItem(keyCircuit(id, true));
+    localStorage.removeItem(keySketch(id, true));
+  }
+  exam = null;
+  saveExam();
+  submitting = false;
+  applyModeRestrictions();
+  selectExperiment(currentId);
+  const n = experiments.length;
+  $('exam-done-reason').textContent = reason === 'timeout' ? t('examTimeout') : '';
+  $('exam-done-score').textContent = t('scoreLine', { w: result.score.wiring, r: result.score.run, n, t: result.score.total, max: result.score.max });
+  $('exam-done-path').textContent = pathLine;
+  dlgExamDone.showModal();
+}
+
+$('btn-submit-exam').addEventListener('click', () => {
+  if (confirm(t('confirmSubmit'))) void submitExam('manual');
+});
+
+// dev-only handle for the CDP smoke test (scripts/smoke-cdp.mjs)
+if (import.meta.env.DEV) {
+  (window as unknown as { __mpmc: unknown }).__mpmc = { store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam };
+}
+
+void window.mpmc.toolchainInfo().then((info) => {
+  toolchain.textContent = info.ok
+    ? `arduino-cli ${info.arduinoCliVersion} · ${info.core} · ${info.fqbn} · avr8js`
+    : `Toolchain missing: ${info.error ?? ''}`;
+});
+
+// ---------------------------------------------------------------- boot
+setLang(getLang());
+{
+  const saved = localStorage.getItem(KEY_EXAM);
+  if (saved) {
+    try {
+      exam = JSON.parse(saved) as ExamSession;
+    } catch {
+      exam = null;
+    }
+  }
+}
+void refreshTeacherDialog();
+if (exam) {
+  if (!exam.experimentIds.includes(currentId)) currentId = exam.experimentIds[0]!;
+  beginExam(exam);
+  if (remainingMs(exam) <= 0) void submitExam('timeout');
+} else {
+  applyModeRestrictions();
+  selectExperiment(currentId);
+}
+booted = true;
+send({ type: 'setBench', bench: wb.bench });

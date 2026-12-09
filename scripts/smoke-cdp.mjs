@@ -1,0 +1,447 @@
+// Smoke test for the running dev app: drives the Electron window over the
+// Chrome DevTools Protocol. Scenarios: 1 Blink on an auto-wired LED, 2 buzzer
+// with a breadboard button (1 kHz on pin 9 while held), 3 pot → PWM
+// brightness, 4 LED without resistor burns out, 5 button without pull-down
+// floats, 6 compile error underlined, 7 teacher passcode unlocks the solution,
+// 8 exam mode (restricted UI, timer, result file). Saves screenshots to .tmp/.
+//
+//   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
+//   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const port = process.argv[2] ?? '9333';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function findPage() {
+  for (let i = 0; i < 120; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json`);
+      const targets = await res.json();
+      const page = targets.find((t) => t.type === 'page' && !t.url.startsWith('devtools://'));
+      if (page) return page;
+    } catch {
+      /* electron not up yet */
+    }
+    await sleep(500);
+  }
+  throw new Error('Electron window did not appear on the debug port');
+}
+
+const page = await findPage();
+console.log('page:', page.url);
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => {
+  ws.onopen = res;
+  ws.onerror = rej;
+});
+
+// On any failure still close the window (with --close) so no stray instance keeps the debug port.
+process.on('unhandledRejection', (err) => {
+  console.error('SMOKE CRASHED:', err instanceof Error ? err.message : err);
+  if (process.argv.includes('--close')) {
+    ws.send(JSON.stringify({ id: 999999, method: 'Runtime.evaluate', params: { expression: 'setTimeout(() => window.close(), 100); 0' } }));
+  }
+  setTimeout(() => process.exit(1), 500);
+});
+
+let nextId = 1;
+const pending = new Map();
+ws.onmessage = (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) {
+    pending.get(msg.id)(msg);
+    pending.delete(msg.id);
+  }
+};
+const send = (method, params = {}) =>
+  new Promise((res) => {
+    const id = nextId++;
+    pending.set(id, res);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const evaluate = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
+  return r.result?.result?.value;
+};
+const screenshot = async (file) => {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  mkdirSync('.tmp', { recursive: true });
+  writeFileSync(file, Buffer.from(shot.result.data, 'base64'));
+  console.log('screenshot:', file);
+};
+const readUi = () =>
+  evaluate(`({
+    status: document.getElementById('status').textContent,
+    serial: document.getElementById('serial').textContent,
+    simTime: document.getElementById('sim-time').textContent,
+    speed: document.getElementById('sim-speed').textContent,
+    compile: document.getElementById('compile-output').textContent,
+    pins: Object.fromEntries([...document.querySelectorAll('.pin-card')].map(c => [c.querySelector('.name').textContent, c.querySelector('.lvl').textContent + ' ' + c.querySelector('.meta').textContent])),
+  })`);
+const upload = async (predicate) => {
+  await evaluate(`document.getElementById('btn-upload').click(); 'clicked'`);
+  let ui = null;
+  for (let i = 0; i < 90; i++) {
+    await sleep(500);
+    ui = await readUi();
+    if (ui.status.startsWith('Compilation failed') || ui.status.startsWith('Compiler error')) break;
+    if (predicate(ui)) break;
+  }
+  return ui;
+};
+
+// Start from a clean slate: forget saved circuits / sketches / language, reload.
+await send('Runtime.evaluate', { expression: `localStorage.clear(); 0` });
+await send('Page.reload');
+await sleep(2500);
+
+// Wait for the renderer to be ready (toolchain line filled in).
+for (let i = 0; i < 60; i++) {
+  const t = await evaluate(`document.getElementById('toolchain')?.textContent ?? ''`);
+  if (t) {
+    console.log('toolchain:', t);
+    break;
+  }
+  await sleep(500);
+}
+
+// --- Scenario 0: a fresh start shows the sketch template, and a saved sketch survives a reload
+const boot0 = await evaluate(`window.__mpmc.editor.getValue()`);
+await evaluate(`window.__mpmc.editor.setValue(['// keep me', 'void setup() {}', 'void loop() {}', ''].join(String.fromCharCode(10))); window.__mpmc.selectExperiment(2); window.__mpmc.selectExperiment(1); 0`);
+await send('Page.reload');
+await sleep(2500);
+for (let i = 0; i < 60; i++) {
+  if (await evaluate(`document.getElementById('toolchain')?.textContent ?? ''`)) break;
+  await sleep(500);
+}
+const boot1 = await evaluate(`window.__mpmc.editor.getValue()`);
+console.log('scenario 0:', JSON.stringify({ template: boot0.split('\n')[0], reloaded: boot1.split('\n')[0] }));
+const ok0 = boot0.includes('void setup()') && boot0.includes('1: Blink an LED') && boot1.startsWith('// keep me');
+
+// the UI defaults to Arabic; the checks below read English strings
+const setLang = (lang) => evaluate(`(() => { if (document.documentElement.lang !== ${JSON.stringify(lang)}) document.getElementById('btn-lang').click(); return document.documentElement.lang + '/' + document.documentElement.dir; })()`);
+console.log('lang:', await setLang('en'));
+
+// Solutions are locked behind the teacher passcode (Milestone 5); the scenarios
+// that load a solution run with teacher mode unlocked. Scenario 7 tests the lock itself.
+// the vault in assets/ is encrypted with the real passcode; pass it via the environment
+const DEV_PASSCODE = process.env.MPMC_TEACHER_PASSCODE ?? 'mpmc2026';
+const unlockTeacher = async () => {
+  await evaluate(`document.getElementById('btn-teacher').click(); 0`);
+  await sleep(600);
+  if (await evaluate(`document.getElementById('teacher-locked').hidden`)) {
+    await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
+    return 'already unlocked';
+  }
+  await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
+  await sleep(2500);
+  const ok = await evaluate(`!document.getElementById('teacher-unlocked').hidden`);
+  await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
+  return ok ? 'unlocked' : 'UNLOCK FAILED';
+};
+const lockTeacher = async () => {
+  await evaluate(`document.getElementById('btn-teacher').click(); 0`);
+  await sleep(600);
+  if (!(await evaluate(`document.getElementById('teacher-unlocked').hidden`))) {
+    await evaluate(`document.getElementById('btn-lock').click(); 0`);
+    await sleep(600);
+  } else {
+    await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
+  }
+  return evaluate(`document.getElementById('btn-solution').classList.contains('locked') ? 'locked' : 'STILL UNLOCKED'`);
+};
+console.log('teacher:', await unlockTeacher());
+
+const BLINK_DEMO = `void setup() {
+  pinMode(13, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("Blink started");
+}
+void loop() {
+  digitalWrite(13, HIGH);
+  Serial.println("LED ON");
+  delay(1000);
+  digitalWrite(13, LOW);
+  Serial.println("LED OFF");
+  delay(1000);
+}
+`;
+/** select an experiment and load its solution (or the given code) into the editor */
+const selectSketch = (id, code) =>
+  evaluate(`(() => { window.__mpmc.selectExperiment(${id}); ${code ? `window.__mpmc.editor.setValue(${JSON.stringify(code)})` : `document.getElementById('btn-solution').click()`}; return document.getElementById('tab-name').textContent; })()`);
+
+const click = (id) => evaluate(`document.getElementById(${JSON.stringify(id)}).click(); 'clicked'`);
+const readBench = () =>
+  evaluate(`({
+    warn: document.getElementById('bench-warn').hidden ? '' : document.getElementById('bench-warn').textContent,
+    msgs: document.getElementById('wiring-msgs').textContent,
+    msgsClass: document.getElementById('wiring-msgs').className,
+    leds: [...document.querySelectorAll('.part.led')].map(g => ({ id: g.dataset.part, glow: Number(g.querySelector('.led-glow').style.opacity), burned: g.classList.contains('burned') })),
+    parts: [...document.querySelectorAll('.part')].map(g => g.dataset.part),
+    wires: document.querySelectorAll('.wire-g').length,
+  })`);
+const pressCap = (down) =>
+  evaluate(`(() => {
+    const cap = document.querySelector('[data-role="cap"]');
+    if (!cap) return 'no button';
+    if (${down}) cap.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 0, clientY: 0 }));
+    else window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    return 'ok';
+  })()`);
+
+// --- Scenario 1: Blink demo on the auto-wired LED --------------------------
+await selectSketch(1, BLINK_DEMO);
+await click('btn-autowire');
+const b1 = await readBench();
+console.log('scenario 1 bench:', b1.parts, 'wires:', b1.wires);
+const s1 = await upload((ui) => ui.serial.includes('LED OFF\r\nLED ON\r\nLED OFF'));
+console.log('scenario 1:', JSON.stringify({ status: s1.status, speed: s1.speed, pins: s1.pins }, null, 1));
+// sample the LED glow a few times: it must be seen both on and off
+const glows = new Set();
+for (let i = 0; i < 12; i++) {
+  glows.add((await readBench()).leds[0]?.glow > 0.3 ? 'on' : 'off');
+  await sleep(200);
+}
+console.log('scenario 1 LED states seen:', [...glows]);
+await screenshot('.tmp/smoke-blink.png');
+const ok1 =
+  s1.serial.includes('Blink started') && b1.wires === 2 && glows.has('on') && glows.has('off');
+
+// --- Scenario 2: experiment 7, buzzer with button on the breadboard --------
+await click('btn-stop');
+await selectSketch(7);
+await click('btn-autowire');
+await click('btn-check');
+const chk2 = await readBench();
+console.log('scenario 2 check:', chk2.msgsClass, '|', chk2.msgs.trim().split('\n')[0]);
+await upload((ui) => ui.status.startsWith('Program loaded') && parseFloat(ui.simTime) > 0.5);
+await sleep(400);
+const s2a = await readUi();
+console.log('scenario 2 (released):', s2a.pins['D9'], '| D8:', s2a.pins['D8']);
+console.log('press:', await pressCap(true));
+await sleep(1200);
+const s2b = await readUi();
+console.log('scenario 2 (held):', s2b.pins['D9'], '| D8:', s2b.pins['D8']);
+await screenshot('.tmp/smoke-buzzer.png');
+await pressCap(false);
+await sleep(600);
+const s2c = await readUi();
+console.log('scenario 2 (released again):', s2c.pins['D9'], '| D8:', s2c.pins['D8']);
+const ok2 =
+  chk2.msgsClass.includes('ok') &&
+  /^LOW 0%$/.test(s2a.pins['D9']) &&
+  /^input 0\.0\d V$/.test(s2a.pins['D8']) &&
+  /^(LOW|HIGH) 50% · (99\d Hz|1\.0\d kHz)$/.test(s2b.pins['D9']) &&
+  /^input (4\.9\d|5\.00) V$/.test(s2b.pins['D8']) &&
+  /^LOW 0%$/.test(s2c.pins['D9']);
+
+// --- Scenario 3: experiment 5, pot (mid position) → brightness --------------
+await click('btn-stop');
+await selectSketch(5);
+await click('btn-autowire');
+await upload((ui) => /Pot: 51\d/.test(ui.serial));
+await sleep(400);
+const s3 = await readUi();
+const b3 = await readBench();
+console.log('scenario 3:', s3.pins['D13'], '| A0:', s3.pins['A0'], '|', s3.serial.trim().split('\n').at(-1), '| glow', b3.leds[0]?.glow);
+await screenshot('.tmp/smoke-pot.png');
+const ok3 =
+  /^(LOW|HIGH) (49|50|51)% · 97[67] Hz$/.test(s3.pins['D13']) &&
+  /Pot: 51\d\s+Brightness: 12[78]/.test(s3.serial) &&
+  b3.leds[0]?.glow > 0.3 && b3.leds[0]?.glow < 0.45;
+
+// --- Scenario 4: LED without resistor burns; wiring check explains ---------
+await click('btn-stop');
+await selectSketch(1, BLINK_DEMO);
+await evaluate(`(() => {
+  const { store, idealWiring } = window.__mpmc;
+  const c = idealWiring(1);
+  const r = c.parts.find(p => p.kind === 'resistor');
+  c.parts = c.parts.filter(p => p !== r);
+  c.wires.push({ id: 'short', from: { type: 'hole', col: r.col, row: 'c' }, to: { type: 'hole', col: r.col + 3, row: 'c' }, color: 'red' });
+  store.replace(c);
+  return 'replaced';
+})()`);
+await click('btn-check');
+const chk4 = await readBench();
+console.log('scenario 4 check:', chk4.msgsClass, '|', chk4.msgs.trim().split('\n')[0]);
+const s4 = await upload((ui) => ui.serial.includes('LED ON'));
+await sleep(400);
+const b4 = await readBench();
+console.log('scenario 4 bench:', b4.warn.trim().split('\n')[0], '| burned:', b4.leds[0]?.burned);
+await screenshot('.tmp/smoke-burn.png');
+const ok4 = chk4.msgsClass.includes('err') && /No resistor in series/.test(chk4.msgs) && b4.leds[0]?.burned === true && /burned/.test(b4.warn);
+
+// --- Scenario 5: button without pull-down → floating input ----------------
+await click('btn-stop');
+await selectSketch(2);
+await evaluate(`(() => {
+  const { store, idealWiring } = window.__mpmc;
+  const c = idealWiring(2);
+  c.parts = c.parts.filter(p => !(p.kind === 'resistor' && p.params.value === 10000));
+  store.replace(c);
+  return 'replaced';
+})()`);
+await click('btn-check');
+const chk5 = await readBench();
+const s5 = await upload((ui) => ui.status.startsWith('Program loaded') && parseFloat(ui.simTime) > 0.5);
+const b5 = await readBench();
+console.log('scenario 5:', chk5.msgs.trim().split('\n')[0], '| D8:', s5.pins['D8'], '|', b5.warn.trim().split('\n')[0]);
+const ok5 = /Missing part: 10kΩ pull-down/.test(chk5.msgs) && /FLOATING/.test(s5.pins['D8']) && /floating/.test(b5.warn);
+await click('btn-stop');
+
+// --- Scenario 6: compiler error is underlined in the editor -----------------
+await selectSketch(1, `void setup() {
+  pinMode(13, OUTPUT)
+}
+void loop() {
+  digitalWrite(13, HIGH);
+}
+`);
+await click('btn-verify');
+let s6 = null;
+for (let i = 0; i < 40; i++) {
+  await sleep(500);
+  s6 = await evaluate(`({ status: document.getElementById('status').textContent, marks: document.querySelectorAll('.cm-lintRange-error').length, lines: document.querySelectorAll('.cm-gutterElement').length })`);
+  if (/failed|error/i.test(s6.status)) break;
+}
+console.log('scenario 6:', JSON.stringify(s6));
+await screenshot('.tmp/smoke-error.png');
+const ok6 = /Compilation failed: 1 error/.test(s6.status) && s6.marks >= 1 && s6.lines >= 6;
+
+// --- Scenario 7: solutions are locked behind the teacher passcode -----------
+const dlgOpen = (id) => evaluate(`document.getElementById(${JSON.stringify(id)}).open`);
+await selectSketch(1, BLINK_DEMO);
+console.log('teacher:', await lockTeacher());
+// the Solution button is "locked": it does not load anything, it opens the teacher dialog
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(400);
+const s7a = {
+  dialog: await dlgOpen('dlg-teacher'),
+  lockedShown: await evaluate(`!document.getElementById('teacher-locked').hidden`),
+  editorUnchanged: (await evaluate(`window.__mpmc.editor.getValue()`)).includes('Blink started'),
+};
+await evaluate(`document.getElementById('passcode').value = 'wrong-pass'; document.getElementById('btn-unlock').click(); 0`);
+await sleep(1500);
+const s7err = await evaluate(`document.getElementById('teacher-error').textContent`);
+await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
+await sleep(2500);
+const s7b = {
+  examBarHidden: await evaluate(`getComputedStyle(document.getElementById('exam-bar')).display === 'none'`),
+  unlockedShown: await evaluate(`!document.getElementById('teacher-unlocked').hidden`),
+  teacherBtn: await evaluate(`document.getElementById('btn-teacher').classList.contains('on')`),
+};
+await screenshot('.tmp/smoke-teacher.png');
+// configure the exam while we are here: only experiment 1, all of it, 1 minute, no diagram
+await evaluate(`(() => {
+  for (const cb of document.querySelectorAll('#exam-exp-list input')) cb.checked = cb.value === '1';
+  document.getElementById('exam-pick').value = '0';
+  document.getElementById('exam-minutes').value = '1';
+  document.getElementById('exam-allow-diagram').checked = false;
+  document.getElementById('btn-save-exam').click();
+  return 0;
+})()`);
+await sleep(800);
+const s7saved = await evaluate(`document.getElementById('exam-save-msg').textContent`);
+await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(800);
+const s7sol = await evaluate(`window.__mpmc.editor.getValue()`);
+console.log('scenario 7:', JSON.stringify({ ...s7a, err: s7err, ...s7b, saved: s7saved, solution: s7sol.split('\n')[0] }));
+const ok7 = s7a.dialog && s7a.lockedShown && s7a.editorUnchanged && /Wrong passcode/.test(s7err) && s7b.unlockedShown && s7b.teacherBtn && s7b.examBarHidden && /Saved/.test(s7saved) && /ledPin = 13/.test(s7sol);
+
+// --- Scenario 8: exam mode — restricted UI, timed, result file -------------
+// lock teacher mode first: a student would not have it
+console.log('teacher:', await lockTeacher());
+await evaluate(`document.getElementById('btn-exam').click(); 0`);
+await sleep(600);
+await evaluate(`document.getElementById('btn-start-exam').click(); 0`); // empty form → error, no exam
+await sleep(200);
+const s8empty = await evaluate(`({ err: document.getElementById('exam-start-error').textContent, exam: window.__mpmc.getExam() !== null, name: document.getElementById('student-name').value, val: JSON.stringify(window.__mpmc.getExam()), body: document.body.className, dlg: document.getElementById('dlg-exam-start').open })`);
+await evaluate(`document.getElementById('student-name').value = 'Test Student'; document.getElementById('student-id').value = '2026-001'; document.getElementById('btn-start-exam').click(); 0`);
+await sleep(800);
+const s8 = await evaluate(`({
+  exam: window.__mpmc.getExam() !== null,
+  ids: window.__mpmc.getExam()?.experimentIds,
+  sidebar: document.querySelectorAll('#exp-list li').length,
+  autowireDisabled: document.getElementById('btn-autowire').disabled,
+  diagramDisabled: document.getElementById('btn-diagram').disabled,
+  solutionHidden: document.getElementById('btn-solution').hidden,
+  examBtnHidden: document.getElementById('btn-exam').hidden,
+  barShown: getComputedStyle(document.getElementById('exam-bar')).display !== 'none',
+  timer: document.getElementById('exam-timer').textContent,
+  bench: window.__mpmc.store.circuit.parts.length,
+  badge: document.getElementById('exp-done').textContent,
+})`);
+console.log('scenario 8 empty form:', JSON.stringify(s8empty));
+console.log('scenario 8 start:', JSON.stringify(s8));
+// the student wires experiment 1 (the test places the parts through the store) and uploads a sketch
+await evaluate(`(() => { const { store, idealWiring } = window.__mpmc; store.replace(idealWiring(1)); return 0; })()`);
+await evaluate(`window.__mpmc.editor.setValue(${JSON.stringify(BLINK_DEMO)}); 0`);
+await upload((ui) => ui.status.startsWith('Program loaded'));
+await sleep(500);
+await screenshot('.tmp/smoke-exam.png');
+await evaluate(`window.confirm = () => true; document.getElementById('btn-submit-exam').click(); 0`);
+await sleep(1500);
+const s8done = await evaluate(`({
+  dialog: document.getElementById('dlg-exam-done').open,
+  score: document.getElementById('exam-done-score').textContent,
+  path: document.getElementById('exam-done-path').textContent,
+  exam: window.__mpmc.getExam() !== null,
+  sidebar: document.querySelectorAll('#exp-list li').length,
+  barShown: getComputedStyle(document.getElementById('exam-bar')).display !== 'none',
+  practiceSketchBack: window.__mpmc.editor.getValue().includes('Blink started'),
+})`);
+console.log('scenario 8 done:', JSON.stringify(s8done));
+await evaluate(`document.getElementById('dlg-exam-done').close(); 0`);
+// the teacher sees the result and restores the default exam settings
+await evaluate(`document.getElementById('btn-teacher').click(); 0`);
+await sleep(600);
+await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
+await sleep(2500);
+const s8rows = await evaluate(`[...document.querySelectorAll('#results-list tbody tr')].map(tr => [...tr.cells].map(c => c.textContent))`);
+console.log('scenario 8 results:', JSON.stringify(s8rows));
+await evaluate(`(() => {
+  for (const cb of document.querySelectorAll('#exam-exp-list input')) cb.checked = true;
+  document.getElementById('exam-pick').value = '3';
+  document.getElementById('exam-minutes').value = '45';
+  document.getElementById('btn-save-exam').click();
+  return 0;
+})()`);
+await sleep(800);
+await evaluate(`document.getElementById('btn-lock').click(); 0`);
+await sleep(500);
+await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
+const checks8 = {
+  emptyFormRejected: !s8empty.exam && s8empty.err.length > 0,
+  started: s8.exam && JSON.stringify(s8.ids) === '[1]' && s8.sidebar === 1,
+  restricted: s8.autowireDisabled && s8.diagramDisabled && s8.solutionHidden && s8.examBtnHidden && s8.barShown,
+  timer: /^(1:00|0:5\d)$/.test(s8.timer),
+  cleanBench: s8.bench === 0 && /1 of 1/.test(s8.badge),
+  submitted: s8done.dialog && /Wiring 1\/1 · Sketch ran 1\/1 · Total 2\/2/.test(s8done.score) && /exam-results/.test(s8done.path),
+  backToPractice: !s8done.exam && s8done.sidebar === 10 && !s8done.barShown && s8done.practiceSketchBack,
+  teacherSeesResult: s8rows.some((r) => r[1] === 'Test Student' && r[2] === '2026-001' && r[4].startsWith('2/2')),
+};
+console.log('scenario 8 checks:', JSON.stringify(checks8));
+const ok8 = Object.values(checks8).every(Boolean);
+
+// --- Arabic screenshot of the finished state ------------------------------
+console.log('teacher:', await unlockTeacher());
+await selectSketch(7);
+await click('btn-autowire');
+await click('btn-diagram');
+console.log('lang:', await setLang('ar'));
+await sleep(300);
+await screenshot('.tmp/smoke-ar.png');
+await setLang('en');
+
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8;
+console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
+if (process.argv.includes('--close')) {
+  // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.
+  await send('Runtime.evaluate', { expression: 'setTimeout(() => window.close(), 100); 0' });
+}
+ws.close();
+process.exit(ok ? 0 : 1);

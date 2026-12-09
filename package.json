@@ -1,0 +1,41 @@
+{
+  "name": "mpmc-arduino-lab",
+  "productName": "MPMC Arduino Lab",
+  "version": "0.1.0",
+  "description": "Offline Arduino Mega 2560 lab simulator for the MPMC course",
+  "main": "./out/main/index.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "gen:pinmap": "node scripts/gen-pinmap.mjs",
+    "encrypt:solutions": "node scripts/encrypt-solutions.mjs",
+    "gen:icon": "node scripts/gen-icon.mjs",
+    "fetch:toolchain": "node scripts/fetch-toolchain.mjs",
+    "pack": "electron-vite build && electron-builder --win nsis --config electron-builder.yml --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "avr8js": "^0.21.1",
+    "codemirror": "^6.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aali205/mpmc-arduino-lab.git"
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+build/
+vendor/arduino-data/tmp/
+vendor/arduino-data/staging/
+.tmp/
+*.log
+
+# never publish the plain-text teacher solutions: only assets/solutions.enc ships
+sketches/solutions/
+# the Arduino toolchain (~440 MB) is fetched by `npm run fetch:toolchain`
+vendor/
+# local tooling state
+.anchor/
+.claude/
