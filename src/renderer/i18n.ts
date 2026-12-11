@@ -100,6 +100,7 @@ export const S = {
   unlock: { en: 'Unlock', ar: 'فتح' },
   lockBtn: { en: 'Lock (exit teacher mode)', ar: 'قفل (الخروج من وضع المدرّس)' },
   wrongPasscode: { en: 'Wrong passcode.', ar: 'كلمة المرور خاطئة.' },
+  noVault: { en: 'This build contains no solutions file.', ar: 'هذه النسخة لا تحتوي على ملف الحلول.' },
   tooManyAttempts: { en: 'Too many attempts. Try again in {s} s.', ar: 'محاولات كثيرة. حاول بعد {s} ثانية.' },
   changePasscode: { en: 'Change passcode', ar: 'تغيير كلمة المرور' },
   newPasscode: { en: 'New passcode (6+ characters)', ar: 'كلمة المرور الجديدة (6 أحرف فأكثر)' },

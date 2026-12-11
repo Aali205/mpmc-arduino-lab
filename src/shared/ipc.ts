@@ -38,7 +38,8 @@ export interface TeacherStatus {
   resultsDir: string;
 }
 
-export type UnlockResult = { ok: true } | { ok: false; reason: 'wrong' | 'locked'; retryInSec: number };
+/** 'missing': this build carries no solutions vault at all */
+export type UnlockResult = { ok: true } | { ok: false; reason: 'wrong' | 'locked' | 'missing'; retryInSec: number };
 
 // ---------------------------------------------------------------- exam mode
 export interface ExamConfig {

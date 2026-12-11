@@ -692,7 +692,7 @@ async function tryUnlock(): Promise<void> {
     await refreshTeacherDialog();
     return;
   }
-  teacherError.textContent = r.reason === 'locked' ? t('tooManyAttempts', { s: r.retryInSec }) : t('wrongPasscode');
+  teacherError.textContent = r.reason === 'locked' ? t('tooManyAttempts', { s: r.retryInSec }) : r.reason === 'missing' ? t('noVault') : t('wrongPasscode');
   passcodeInput.select();
 }
 $('btn-unlock').addEventListener('click', () => void tryUnlock());

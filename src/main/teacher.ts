@@ -23,10 +23,12 @@ export function bundledAssetsDir(): string {
 
 const customVaultPath = (): string => join(app.getPath('userData'), 'solutions.enc');
 
-function vaultText(): string {
+/** null when neither a custom nor a bundled vault exists (a build made without the vault secret) */
+function vaultText(): string | null {
   const custom = customVaultPath();
   if (existsSync(custom)) return readFileSync(custom, 'utf8');
-  return readFileSync(join(bundledAssetsDir(), 'solutions.enc'), 'utf8');
+  const bundled = join(bundledAssetsDir(), 'solutions.enc');
+  return existsSync(bundled) ? readFileSync(bundled, 'utf8') : null;
 }
 
 let solutions: Solutions | null = null;
@@ -46,8 +48,10 @@ export function teacherStatus(): TeacherStatus {
 export function unlock(passcode: string): UnlockResult {
   const now = Date.now();
   if (now < lockedUntil) return { ok: false, reason: 'locked', retryInSec: Math.ceil((lockedUntil - now) / 1000) };
+  const text = vaultText();
+  if (text === null) return { ok: false, reason: 'missing', retryInSec: 0 };
   try {
-    solutions = decryptVault(parseVault(vaultText()), passcode);
+    solutions = decryptVault(parseVault(text), passcode);
     failedAttempts = 0;
     return { ok: true };
   } catch (err) {
