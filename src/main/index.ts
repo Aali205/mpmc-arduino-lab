@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { compileSketch, toolchainInfo } from '../compiler/arduinoCli';
 import { IPC } from '../shared/ipc';
 import { registerExamIpc } from './exam';
-import { registerTeacherIpc } from './teacher';
 
 /** vendor/ sits next to package.json in development and under resources/ when packaged. */
 function vendorDir(): string {
@@ -69,7 +68,6 @@ function registerIpc(): void {
     }
   });
   ipcMain.handle(IPC.toolchainInfo, () => toolchainInfo(vendorDir()));
-  registerTeacherIpc();
   registerExamIpc();
 }
 
@@ -80,7 +78,7 @@ if (!app.isPackaged && process.env['MPMC_REMOTE_DEBUG_PORT']) {
 }
 
 app.whenReady().then(() => {
-  // No menu in the packaged app: keeps DevTools (and the vault in memory) away from students.
+  // No menu in the packaged app: keeps DevTools away from students.
   if (app.isPackaged) Menu.setApplicationMenu(null);
   registerIpc();
   createWindow();

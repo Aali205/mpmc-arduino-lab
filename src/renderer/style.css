@@ -201,10 +201,6 @@ button.hold.pressed .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok);
 .statusbar { display: flex; justify-content: flex-end; padding: 4px 14px; border-top: 1px solid var(--border); background: var(--panel); font-size: 11.5px; }
 
 /* ---- teacher / exam (Milestone 5) ---- */
-.lock { font-size: 12px; }
-#btn-teacher.on { border-color: var(--ok); color: #bbf7d0; }
-#btn-solution.locked { opacity: 0.6; }
-#btn-solution:not(.locked) .lock { display: none; }
 .exam-bar {
   display: flex; align-items: center; gap: 12px; padding: 6px 16px;
   background: #3b1d1d; border-bottom: 1px solid var(--err); color: #fecaca; font-size: 13px;

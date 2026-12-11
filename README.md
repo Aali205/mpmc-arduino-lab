@@ -34,9 +34,10 @@ npm run dev                  # run the app
 npm run pack                 # dist/MPMC Arduino Lab Setup <version>.exe
 ```
 
-The teacher solutions are **not** in this repository: only the encrypted
-`assets/solutions.enc` is. To re-encrypt your own `sketches/solutions/*.ino`
-set `MPMC_TEACHER_PASSCODE` and run `npm run encrypt:solutions`.
+The 10 solution sketches live in `sketches/solutions/` and are built into the
+app. The **Solution** button places the reference wiring on the breadboard and
+loads the solution code, for everyone, except during an exam. There is no
+teacher passcode.
 
 ## New experiment / تجربة جديدة
 
@@ -69,37 +70,25 @@ Code tab so the underlined error is visible. The chosen tab is remembered.
   desktop + Start-menu shortcut, English/Arabic installer UI). Config in
   `electron-builder.yml`; app icon drawn by `npm run gen:icon`.
 - The installer carries arduino-cli, the `arduino:avr` core and avr-gcc
-  (`resources/vendor`), the encrypted solutions (`resources/assets`), the
-  licences and the teacher guide. It leaves out the plain-text `sketches/`,
+  (`resources/vendor`), the licences and the teacher guide. It leaves out
   avrdude, arduinoOTA and the 60 MB library index.
-- Build with the real teacher passcode: set `MPMC_TEACHER_PASSCODE`, run
-  `npm run encrypt:solutions`, then `npm run pack`.
 - `docs/TEACHER_GUIDE.md`: bilingual guide (install, teacher mode, exam mode,
   building). It is also installed next to the app as `resources/TEACHER_GUIDE.md`.
-- `scripts/verify-installed.ps1` checks an installed copy: files present (and no
-  plain-text solutions), a compile with the shipped toolchain behind a dead
+- `scripts/verify-installed.ps1` checks an installed copy: files present,
+  a compile with the shipped toolchain behind a dead
   HTTP proxy, and that the app window opens (screenshot in `.tmp/`).
 - Offline: the app never opens a network connection. The toolchain runs with
   the updater and metrics disabled, the renderer's CSP allows only `'self'`,
   and the smoke test can run with a dead HTTP proxy to prove compiles need no network.
 
-## Milestone 5 — Teacher mode, locked solutions, exam mode
+## Milestone 5 — Solutions, teacher dialog, exam mode
 
-- **Encrypted solutions.** The 10 solution sketches are shipped only as
-  `assets/solutions.enc`: AES-256-GCM, key derived from the teacher passcode
-  with PBKDF2-SHA256 (310 000 iterations). The passcode is never stored; a wrong
-  one simply fails to decrypt. Decryption happens in the main process and the
-  renderer receives one sketch at a time.
-  - build it with `npm run encrypt:solutions` (reads `sketches/solutions/*.ino`,
-    passcode from `MPMC_TEACHER_PASSCODE`; without it the development passcode
-    `mpmc2026` is used and a warning printed). Run it after editing a solution.
-  - the plaintext `sketches/` folder must not be shipped (Milestone 6 excludes it).
-- **Teacher mode** (🔒 Teacher button): passcode dialog with 5-attempt /
-  30 s lockout; while unlocked the Solution button loads the sketch, the exam
-  can be configured, results are listed, and the passcode can be changed
-  (writes a re-encrypted vault to `%APPDATA%\MPMC Arduino Lab\solutions.enc`,
-  which then takes precedence on that PC; delete it to go back to the build passcode).
-  Locks again on Lock or when the app closes.
+- **Solutions are open.** The 10 solution sketches (`sketches/solutions/`) are
+  bundled as text (`src/renderer/solutions.ts`). The **Solution** button puts
+  the reference wiring on the breadboard and the solution code in the editor.
+  Hidden during an exam. (Earlier versions encrypted them behind a teacher
+  passcode; that was removed in 0.4.0 at the course's request.)
+- **Teacher** button: opens the exam settings and the results list directly.
 - **Exam mode**: teacher sets the allowed experiments, how many each student
   gets at random, the duration and whether the circuit diagram is allowed.
   The student enters name + ID; the sidebar shows only the assigned experiments,
@@ -149,7 +138,7 @@ Milestone 3 adds the breadboard workbench (`src/circuit/`, `src/renderer/workben
 Milestone 2 (PWM, ADC, buttons):
 
 - `PinMonitor` (duty cycle, frequency, edge intervals) shared by tests and UI
-- the 10 course solutions in `sketches/solutions/` (plain text until Milestone 5
+- the 10 course solutions in `sketches/solutions/` (bundled into the app
   encrypts them) and their catalogue in `src/experiments/catalog.ts`
 - `tests/solutions.integration.test.ts`: every solution compiles with the real
   toolchain and behaves correctly with ideal wiring injected directly

@@ -2,7 +2,7 @@
 // Chrome DevTools Protocol. Scenarios: 1 Blink on an auto-wired LED, 2 buzzer
 // with a breadboard button (1 kHz on pin 9 while held), 3 pot → PWM
 // brightness, 4 LED without resistor burns out, 5 button without pull-down
-// floats, 6 compile error underlined, 7 teacher passcode unlocks the solution,
+// floats, 6 compile error underlined, 7 Solution places wiring + code / exam settings,
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
 // experiment (create, reference wiring, edit, reload, delete). Screenshots in .tmp/.
 //
@@ -124,35 +124,7 @@ const ok0 = boot0.includes('void setup()') && boot0.includes('1: Blink an LED') 
 const setLang = (lang) => evaluate(`(() => { if (document.documentElement.lang !== ${JSON.stringify(lang)}) document.getElementById('btn-lang').click(); return document.documentElement.lang + '/' + document.documentElement.dir; })()`);
 console.log('lang:', await setLang('en'));
 
-// Solutions are locked behind the teacher passcode (Milestone 5); the scenarios
-// that load a solution run with teacher mode unlocked. Scenario 7 tests the lock itself.
-// the vault in assets/ is encrypted with the real passcode; pass it via the environment
-const DEV_PASSCODE = process.env.MPMC_TEACHER_PASSCODE ?? 'mpmc2026';
-const unlockTeacher = async () => {
-  await evaluate(`document.getElementById('btn-teacher').click(); 0`);
-  await sleep(600);
-  if (await evaluate(`document.getElementById('teacher-locked').hidden`)) {
-    await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
-    return 'already unlocked';
-  }
-  await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
-  await sleep(2500);
-  const ok = await evaluate(`!document.getElementById('teacher-unlocked').hidden`);
-  await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
-  return ok ? 'unlocked' : 'UNLOCK FAILED';
-};
-const lockTeacher = async () => {
-  await evaluate(`document.getElementById('btn-teacher').click(); 0`);
-  await sleep(600);
-  if (!(await evaluate(`document.getElementById('teacher-unlocked').hidden`))) {
-    await evaluate(`document.getElementById('btn-lock').click(); 0`);
-    await sleep(600);
-  } else {
-    await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
-  }
-  return evaluate(`document.getElementById('btn-solution').classList.contains('locked') ? 'locked' : 'STILL UNLOCKED'`);
-};
-console.log('teacher:', await unlockTeacher());
+// Solutions are open to everyone: the Solution button places the reference wiring and loads the code.
 
 const BLINK_DEMO = `void setup() {
   pinMode(13, OUTPUT);
@@ -311,27 +283,27 @@ console.log('scenario 6:', JSON.stringify(s6));
 await screenshot('.tmp/smoke-error.png');
 const ok6 = /Compilation failed: 1 error/.test(s6.status) && s6.marks >= 1 && s6.lines >= 6;
 
-// --- Scenario 7: solutions are locked behind the teacher passcode -----------
+// --- Scenario 7: Solution = reference wiring + code for everyone; teacher dialog = exam settings
 const dlgOpen = (id) => evaluate(`document.getElementById(${JSON.stringify(id)}).open`);
 await selectSketch(1, BLINK_DEMO);
-console.log('teacher:', await lockTeacher());
-// the Solution button is "locked": it does not load anything, it opens the teacher dialog
+await evaluate(`window.__mpmc.store.clear(); 0`);
 await evaluate(`document.getElementById('btn-solution').click(); 0`);
 await sleep(400);
-const s7a = {
-  dialog: await dlgOpen('dlg-teacher'),
-  lockedShown: await evaluate(`!document.getElementById('teacher-locked').hidden`),
-  editorUnchanged: (await evaluate(`window.__mpmc.editor.getValue()`)).includes('Blink started'),
-};
-await evaluate(`document.getElementById('passcode').value = 'wrong-pass'; document.getElementById('btn-unlock').click(); 0`);
-await sleep(1500);
-const s7err = await evaluate(`document.getElementById('teacher-error').textContent`);
-await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
-await sleep(2500);
+const s7a = await evaluate(`({
+  bench: window.__mpmc.store.circuit.parts.length,
+  wires: window.__mpmc.store.circuit.wires.length,
+  sol: window.__mpmc.editor.getValue().split(String.fromCharCode(10))[0],
+  msg: document.getElementById('wiring-msgs').textContent,
+  status: document.getElementById('status').textContent,
+  solutionShown: !document.getElementById('btn-solution').hidden,
+})`);
+await evaluate(`document.getElementById('btn-teacher').click(); 0`);
+await sleep(800);
 const s7b = {
+  dialog: await dlgOpen('dlg-teacher'),
+  noPasscode: await evaluate(`!document.getElementById('passcode') && !document.getElementById('btn-unlock')`),
+  checks: await evaluate(`document.querySelectorAll('#exam-exp-list input').length`),
   examBarHidden: await evaluate(`getComputedStyle(document.getElementById('exam-bar')).display === 'none'`),
-  unlockedShown: await evaluate(`!document.getElementById('teacher-unlocked').hidden`),
-  teacherBtn: await evaluate(`document.getElementById('btn-teacher').classList.contains('on')`),
 };
 await screenshot('.tmp/smoke-teacher.png');
 // configure the exam while we are here: only experiment 1, all of it, 1 minute, no diagram
@@ -346,15 +318,10 @@ await evaluate(`(() => {
 await sleep(800);
 const s7saved = await evaluate(`document.getElementById('exam-save-msg').textContent`);
 await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
-await evaluate(`document.getElementById('btn-solution').click(); 0`);
-await sleep(800);
-const s7sol = await evaluate(`window.__mpmc.editor.getValue()`);
-console.log('scenario 7:', JSON.stringify({ ...s7a, err: s7err, ...s7b, saved: s7saved, solution: s7sol.split('\n')[0] }));
-const ok7 = s7a.dialog && s7a.lockedShown && s7a.editorUnchanged && /Wrong passcode/.test(s7err) && s7b.unlockedShown && s7b.teacherBtn && s7b.examBarHidden && /Saved/.test(s7saved) && /ledPin = 13/.test(s7sol);
+console.log('scenario 7:', JSON.stringify({ ...s7a, ...s7b, saved: s7saved }));
+const ok7 = s7a.bench === 2 && s7a.wires >= 2 && /ledPin = 13/.test(s7a.sol) && /Ideal wiring placed/.test(s7a.msg) && /Solution placed/.test(s7a.status) && s7a.solutionShown && s7b.dialog && s7b.noPasscode && s7b.checks === 10 && s7b.examBarHidden && /Saved/.test(s7saved);
 
 // --- Scenario 8: exam mode — restricted UI, timed, result file -------------
-// lock teacher mode first: a student would not have it
-console.log('teacher:', await lockTeacher());
 await evaluate(`document.getElementById('btn-exam').click(); 0`);
 await sleep(600);
 await evaluate(`document.getElementById('btn-start-exam').click(); 0`); // empty form → error, no exam
@@ -399,8 +366,7 @@ await evaluate(`document.getElementById('dlg-exam-done').close(); 0`);
 // the teacher sees the result and restores the default exam settings
 await evaluate(`document.getElementById('btn-teacher').click(); 0`);
 await sleep(600);
-await evaluate(`document.getElementById('passcode').value = ${JSON.stringify(DEV_PASSCODE)}; document.getElementById('btn-unlock').click(); 0`);
-await sleep(2500);
+await sleep(1000);
 const s8rows = await evaluate(`[...document.querySelectorAll('#results-list tbody tr')].map(tr => [...tr.cells].map(c => c.textContent))`);
 console.log('scenario 8 results:', JSON.stringify(s8rows));
 await evaluate(`(() => {
@@ -411,8 +377,6 @@ await evaluate(`(() => {
   return 0;
 })()`);
 await sleep(800);
-await evaluate(`document.getElementById('btn-lock').click(); 0`);
-await sleep(500);
 await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
 const checks8 = {
   emptyFormRejected: !s8empty.exam && s8empty.err.length > 0,
@@ -428,14 +392,13 @@ console.log('scenario 8 checks:', JSON.stringify(checks8));
 const ok8 = Object.values(checks8).every(Boolean);
 
 // --- Scenario 9: a student makes a new experiment ("تجربة جديدة") ---------
-console.log('teacher:', await lockTeacher());
 await selectSketch(1);
 const s9before = await evaluate(`({ rows: document.querySelectorAll('#exp-list li').length, add: !!document.getElementById('exp-add') })`);
 // the "+" row opens the form; a title is required
 await evaluate(`document.getElementById('exp-add').click(); 0`);
 await sleep(300);
 await evaluate(`document.getElementById('btn-save-custom').click(); 0`);
-const s9empty = await evaluate(`({ open: document.getElementById('dlg-custom').open, err: document.getElementById('custom-error').textContent, sketchRowHidden: document.getElementById('custom-use-sketch-row').hidden })`);
+const s9empty = await evaluate(`({ open: document.getElementById('dlg-custom').open, err: document.getElementById('custom-error').textContent, sketchRowShown: !document.getElementById('custom-use-sketch-row').hidden })`);
 // put two parts on the bench first so "save the current breadboard" has something to keep
 await evaluate(`(() => { const { store, idealWiring } = window.__mpmc; store.replace(idealWiring(1)); return 0; })()`);
 await evaluate(`(() => {
@@ -512,7 +475,7 @@ const s9del = await evaluate(`({
 console.log('scenario 9 after:', JSON.stringify({ s9auto, s9edit, s9reload: { ...s9reload, sketch: s9reload.sketch.slice(0, 20) }, s9del }));
 const checks9 = {
   addRow: s9before.rows === 11 && s9before.add,
-  titleRequired: s9empty.open && s9empty.err.length > 0 && s9empty.sketchRowHidden,
+  titleRequired: s9empty.open && s9empty.err.length > 0 && s9empty.sketchRowShown,
   created: !s9.open && s9.rows === 12 && s9.activeNo === '11' && s9.activeTitle === 'Press counter' && s9.num === '11' && s9.title === 'Press counter',
   pins: s9.pins === 'D2 (button), D13 (LED), A0 (pot)',
   freshExperiment: s9.template.includes('11: Press counter') && s9.bench === 0 && s9.badge === 'custom' && s9.tab === 'sketch_press_counter_101.ino',
@@ -526,7 +489,6 @@ console.log('scenario 9 checks:', JSON.stringify(checks9));
 const ok9 = Object.values(checks9).every(Boolean);
 
 // --- Arabic screenshot of the finished state ------------------------------
-console.log('teacher:', await unlockTeacher());
 await selectSketch(7);
 await click('btn-autowire');
 await click('btn-diagram');

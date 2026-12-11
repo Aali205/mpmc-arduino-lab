@@ -9,8 +9,7 @@ import { beforeAll, describe as vitestDescribe, expect, it } from 'vitest';
 import { EXPERIMENTS, experimentById } from '../src/experiments/catalog';
 import { Bench, compileFile } from './helpers/bench';
 
-// The plain-text solutions are not in the public repository (only the encrypted
-// vault is), so on a checkout without sketches/solutions/ this whole file is skipped.
+// On a checkout without sketches/solutions/ this whole file is skipped.
 const HAVE_SOLUTIONS = existsSync(resolve(__dirname, '..', 'sketches', 'solutions'));
 const describe = HAVE_SOLUTIONS ? vitestDescribe : vitestDescribe.skip;
 

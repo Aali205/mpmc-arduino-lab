@@ -10,8 +10,6 @@ vendor/arduino-data/staging/
 
 # never publish the teacher solutions: not the plain text, and not the encrypted vault either.
 # The CI build restores assets/solutions.enc from the SOLUTIONS_ENC_B64 repository secret.
-sketches/solutions/
-assets/solutions.enc
 # the Arduino toolchain (~440 MB) is fetched by `npm run fetch:toolchain`
 vendor/
 # local tooling state

@@ -15,6 +15,7 @@ import { createEditor, type Editor } from './editor';
 import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
 import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
+import { SOLUTIONS } from './solutions';
 import { WIRE_CSS } from './workbench/draw';
 import { WorkbenchStore } from './workbench/store';
 import { Workbench } from './workbench/workbench';
@@ -93,7 +94,6 @@ const done = new Set<number>(JSON.parse(localStorage.getItem(KEY_DONE) ?? '[]') 
 /** experiments whose last wiring check passed / whose sketch ran, this session or earlier */
 const wiringOk = new Set<number>();
 const ranOk = new Set<number>();
-let teacherUnlocked = false;
 /** the running exam, if any (persisted so a reload cannot escape it) */
 let exam: ExamSession | null = null;
 
@@ -371,30 +371,28 @@ $('btn-new').addEventListener('click', () => {
   editor.setValue(sketchTemplate(expById(currentId)));
   editor.clearDiagnostics();
 });
-btnSolution.addEventListener('click', async () => {
+/** Solution = the reference wiring on the breadboard + the solution code in the editor (everyone, not in an exam) */
+btnSolution.addEventListener('click', () => {
   if (exam) return;
-  if (!teacherUnlocked) {
-    openTeacherDialog();
-    return;
-  }
   const e = expById(currentId);
   if (isCustom(e)) {
-    if (!e.solution) {
+    if (!e.referenceCircuit && !e.solution) {
       setStatus(t('customNoSolution'));
       return;
     }
-    editor.setValue(e.solution);
+    if (e.referenceCircuit) store.replace(e.referenceCircuit);
+    if (e.solution) editor.setValue(e.solution);
     editor.clearDiagnostics();
+    showCheck(null);
+    setStatus(t('solutionPlaced'));
     return;
   }
-  try {
-    editor.setValue(await window.mpmc.teacherSolution(currentId));
-    editor.clearDiagnostics();
-  } catch {
-    teacherUnlocked = false;
-    applyModeRestrictions();
-    openTeacherDialog();
-  }
+  store.replace(idealWiring(e.id));
+  editor.setValue(SOLUTIONS[e.id] ?? sketchTemplate(e));
+  editor.clearDiagnostics();
+  showCheck(null);
+  setWiringMessage(t('idealPlaced'));
+  setStatus(t('solutionPlaced'));
 });
 $('btn-lang').addEventListener('click', () => setLang(otherLang()));
 onLangChange(() => {
@@ -710,18 +708,13 @@ $('btn-serial-clear').addEventListener('click', () => {
   serial.textContent = '';
 });
 
-// ---------------------------------------------------------------- teacher mode
+// ---------------------------------------------------------------- teacher dialog (exam settings + results)
 const dlgTeacher = $<HTMLDialogElement>('dlg-teacher');
-const passcodeInput = $<HTMLInputElement>('passcode');
-const teacherError = $<HTMLDivElement>('teacher-error');
 
-/** buttons and panels that depend on teacher / exam state */
+/** buttons and panels that depend on exam state */
 function applyModeRestrictions(): void {
   document.body.classList.toggle('exam', exam !== null);
-  btnTeacher.classList.toggle('on', teacherUnlocked);
-  btnTeacher.querySelector('.lock')!.textContent = teacherUnlocked ? '🔓' : '🔒';
-  btnSolution.classList.toggle('locked', !teacherUnlocked);
-  btnSolution.title = teacherUnlocked ? t('solutionUnlockedNote') : t('solutionLocked');
+  btnSolution.title = t('solutionNote');
   btnSolution.hidden = exam !== null;
   const custom = isCustom(expById(currentId));
   btnAutowire.disabled = exam !== null;
@@ -734,75 +727,12 @@ function applyModeRestrictions(): void {
   examBar.hidden = exam === null;
 }
 
-async function refreshTeacherDialog(): Promise<void> {
-  const st = await window.mpmc.teacherStatus();
-  teacherUnlocked = st.unlocked;
-  $('teacher-locked').hidden = st.unlocked;
-  $('teacher-unlocked').hidden = !st.unlocked;
-  $('custom-passcode-note').hidden = !st.customPasscode;
-  applyModeRestrictions();
-  if (st.unlocked) {
-    renderExamConfig(await window.mpmc.examGetConfig());
-    await renderResults();
-  }
+async function openTeacherDialog(): Promise<void> {
+  renderExamConfig(await window.mpmc.examGetConfig());
+  await renderResults();
+  dlgTeacher.showModal();
 }
-
-function openTeacherDialog(): void {
-  teacherError.textContent = '';
-  passcodeInput.value = '';
-  void refreshTeacherDialog().then(() => {
-    dlgTeacher.showModal();
-    if (!teacherUnlocked) passcodeInput.focus();
-  });
-}
-btnTeacher.addEventListener('click', openTeacherDialog);
-
-async function tryUnlock(): Promise<void> {
-  const r = await window.mpmc.teacherUnlock(passcodeInput.value);
-  if (r.ok) {
-    passcodeInput.value = '';
-    await refreshTeacherDialog();
-    return;
-  }
-  teacherError.textContent = r.reason === 'locked' ? t('tooManyAttempts', { s: r.retryInSec }) : r.reason === 'missing' ? t('noVault') : t('wrongPasscode');
-  passcodeInput.select();
-}
-$('btn-unlock').addEventListener('click', () => void tryUnlock());
-passcodeInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    void tryUnlock();
-  }
-});
-$('btn-lock').addEventListener('click', async () => {
-  await window.mpmc.teacherLock();
-  dlgTeacher.close();
-  await refreshTeacherDialog();
-});
-$('btn-change-passcode').addEventListener('click', async () => {
-  const a = $<HTMLInputElement>('passcode-new').value;
-  const b = $<HTMLInputElement>('passcode-new2').value;
-  const msg = $('passcode-msg');
-  msg.className = 'err-line';
-  if (a.length < 6) {
-    msg.textContent = t('passcodeTooShort');
-    return;
-  }
-  if (a !== b) {
-    msg.textContent = t('passcodeMismatch');
-    return;
-  }
-  try {
-    await window.mpmc.teacherChangePasscode(a);
-    msg.className = 'ok-line';
-    msg.textContent = t('passcodeChanged');
-    $<HTMLInputElement>('passcode-new').value = '';
-    $<HTMLInputElement>('passcode-new2').value = '';
-    $('custom-passcode-note').hidden = false;
-  } catch (err) {
-    msg.textContent = err instanceof Error ? err.message : String(err);
-  }
-});
+btnTeacher.addEventListener('click', () => void openTeacherDialog());
 
 function renderExamConfig(c: ExamConfig): void {
   const list = $<HTMLDivElement>('exam-exp-list');
@@ -1005,7 +935,6 @@ function openCustomDialog(id: number | null): void {
   customField('custom-wiring').value = v.wiring;
   $<HTMLInputElement>('custom-use-bench').checked = false;
   $<HTMLInputElement>('custom-use-sketch').checked = false;
-  $('custom-use-sketch-row').hidden = !teacherUnlocked;
   $('custom-error').textContent = '';
   $('custom-heading').textContent = existing ? t('editExperimentTitle') : t('newExperiment');
   dlgCustom.showModal();
@@ -1034,7 +963,7 @@ function saveCustomDialog(): void {
     if (existing.solution) e.solution = existing.solution;
   }
   if ($<HTMLInputElement>('custom-use-bench').checked) e.referenceCircuit = structuredClone(store.circuit);
-  if (teacherUnlocked && $<HTMLInputElement>('custom-use-sketch').checked) e.solution = editor.getValue();
+  if ($<HTMLInputElement>('custom-use-sketch').checked) e.solution = editor.getValue();
   if (existing) customs = customs.map((c) => (c.id === existing.id ? e : c));
   else customs = [...customs, e];
   saveCustoms();
@@ -1100,7 +1029,6 @@ setLang(getLang());
     }
   }
 }
-void refreshTeacherDialog();
 if (exam) {
   if (!exam.experimentIds.includes(currentId)) currentId = exam.experimentIds[0]!;
   beginExam(exam);

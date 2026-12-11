@@ -31,7 +31,7 @@
         </label>
         <label class="check-label"><input id="sound" type="checkbox" checked /> <span data-i18n="sound"></span></label>
         <button id="btn-lang" class="ghost" data-i18n="langToggle"></button>
-        <button id="btn-teacher" class="ghost"><span class="lock">🔒</span> <span data-i18n="teacher"></span></button>
+        <button id="btn-teacher" class="ghost"><span data-i18n="teacher"></span></button>
         <button id="btn-exam" class="teal" data-i18n="examMode"></button>
       </div>
     </header>
@@ -57,7 +57,7 @@
           <span class="run-labels"><span data-i18n="verify"></span> · <span data-i18n="upload"></span> · <span data-i18n="stop"></span></span>
           <span class="grow"></span>
           <button id="btn-new" class="small" data-i18n="newSketch"></button>
-          <button id="btn-solution" class="small teal"><span id="solution-lock" class="lock">🔒</span> <span data-i18n="solution"></span></button>
+          <button id="btn-solution" class="small teal" data-i18n="solution"></button>
         </div>
       </div>
 
@@ -196,48 +196,26 @@
     <dialog id="dlg-teacher" class="dlg">
       <form method="dialog" class="dlg-body">
         <h2 data-i18n="teacherMode"></h2>
-        <section id="teacher-locked">
-          <label class="field"><span data-i18n="passcode"></span><input id="passcode" type="password" autocomplete="off" dir="ltr" /></label>
-          <div id="teacher-error" class="err-line"></div>
-          <div class="btn-row end">
-            <button value="cancel" class="small" data-i18n="cancel"></button>
-            <button id="btn-unlock" type="button" class="teal small" data-i18n="unlock"></button>
-          </div>
-        </section>
-        <section id="teacher-unlocked" hidden>
-          <p class="ok-line" data-i18n="teacherUnlocked"></p>
-          <p id="custom-passcode-note" class="hint" data-i18n="customPasscodeNote" hidden></p>
-          <h3 data-i18n="examSettings"></h3>
-          <div id="exam-exp-list" class="exp-checks"></div>
-          <div class="field-row">
-            <label class="field"><span data-i18n="examPick"></span><input id="exam-pick" type="number" min="0" max="10" dir="ltr" /></label>
-            <label class="field"><span data-i18n="examMinutes"></span><input id="exam-minutes" type="number" min="1" max="600" dir="ltr" /></label>
-          </div>
-          <label class="check-label"><input id="exam-allow-diagram" type="checkbox" /> <span data-i18n="examAllowDiagram"></span></label>
-          <div class="btn-row">
-            <button id="btn-save-exam" type="button" class="teal small" data-i18n="save"></button>
-            <span id="exam-save-msg" class="hint"></span>
-          </div>
-          <h3 data-i18n="examResults"></h3>
-          <div class="btn-row">
-            <button id="btn-results-refresh" type="button" class="small" data-i18n="refresh"></button>
-            <button id="btn-results-folder" type="button" class="small" data-i18n="openFolder"></button>
-          </div>
-          <div id="results-list" class="results"></div>
-          <h3 data-i18n="changePasscode"></h3>
-          <div class="field-row">
-            <label class="field"><span data-i18n="newPasscode"></span><input id="passcode-new" type="password" autocomplete="off" dir="ltr" /></label>
-            <label class="field"><span data-i18n="confirmPasscode"></span><input id="passcode-new2" type="password" autocomplete="off" dir="ltr" /></label>
-          </div>
-          <div class="btn-row">
-            <button id="btn-change-passcode" type="button" class="small" data-i18n="changePasscode"></button>
-            <span id="passcode-msg" class="hint"></span>
-          </div>
-          <div class="btn-row end">
-            <button id="btn-lock" type="button" class="small" data-i18n="lockBtn"></button>
-            <button value="close" class="teal small" data-i18n="close"></button>
-          </div>
-        </section>
+        <h3 data-i18n="examSettings"></h3>
+        <div id="exam-exp-list" class="exp-checks"></div>
+        <div class="field-row">
+          <label class="field"><span data-i18n="examPick"></span><input id="exam-pick" type="number" min="0" max="10" dir="ltr" /></label>
+          <label class="field"><span data-i18n="examMinutes"></span><input id="exam-minutes" type="number" min="1" max="600" dir="ltr" /></label>
+        </div>
+        <label class="check-label"><input id="exam-allow-diagram" type="checkbox" /> <span data-i18n="examAllowDiagram"></span></label>
+        <div class="btn-row">
+          <button id="btn-save-exam" type="button" class="teal small" data-i18n="save"></button>
+          <span id="exam-save-msg" class="hint"></span>
+        </div>
+        <h3 data-i18n="examResults"></h3>
+        <div class="btn-row">
+          <button id="btn-results-refresh" type="button" class="small" data-i18n="refresh"></button>
+          <button id="btn-results-folder" type="button" class="small" data-i18n="openFolder"></button>
+        </div>
+        <div id="results-list" class="results"></div>
+        <div class="btn-row end">
+          <button value="close" class="teal small" data-i18n="close"></button>
+        </div>
       </form>
     </dialog>
 

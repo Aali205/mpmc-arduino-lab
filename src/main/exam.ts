@@ -6,7 +6,6 @@ import { app, ipcMain, shell } from 'electron';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DEFAULT_EXAM_CONFIG, IPC, type ExamConfig, type ExamResult, type ExamResultSummary } from '../shared/ipc';
-import { requireUnlocked } from './teacher';
 
 const configPath = (): string => join(app.getPath('userData'), 'exam-config.json');
 const resultsDir = (): string => join(app.getPath('userData'), 'exam-results');
@@ -29,7 +28,6 @@ export async function getConfig(): Promise<ExamConfig> {
 }
 
 export async function setConfig(c: unknown): Promise<void> {
-  requireUnlocked();
   await writeFile(configPath(), JSON.stringify(sanitizeConfig(c), null, 2), 'utf8');
 }
 
@@ -54,7 +52,6 @@ export async function saveResult(r: unknown): Promise<{ path: string }> {
 }
 
 export async function listResults(): Promise<ExamResultSummary[]> {
-  requireUnlocked();
   await mkdir(resultsDir(), { recursive: true });
   const out: ExamResultSummary[] = [];
   for (const f of await readdir(resultsDir())) {
@@ -83,7 +80,6 @@ export function registerExamIpc(): void {
   ipcMain.handle(IPC.examSave, (_e, r: unknown) => saveResult(r));
   ipcMain.handle(IPC.examList, () => listResults());
   ipcMain.handle(IPC.examOpenFolder, async () => {
-    requireUnlocked();
     await mkdir(resultsDir(), { recursive: true });
     await shell.openPath(resultsDir());
   });

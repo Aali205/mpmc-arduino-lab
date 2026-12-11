@@ -30,21 +30,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Restore the encrypted solutions vault (repository secret, never in git)
-        shell: pwsh
-        env:
-          SOLUTIONS_ENC_B64: ${{ secrets.SOLUTIONS_ENC_B64 }}
-          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        run: |
-          if ($env:SOLUTIONS_ENC_B64) {
-            [IO.File]::WriteAllBytes("$PWD/assets/solutions.enc", [Convert]::FromBase64String($env:SOLUTIONS_ENC_B64))
-            "vault restored: $((Get-Item assets/solutions.enc).Length) bytes"
-          } elseif ($env:IS_RELEASE -eq 'true') {
-            Write-Error "SOLUTIONS_ENC_B64 secret is not set: a release must carry the solutions vault"; exit 1
-          } else {
-            "no vault secret: building without solutions (fine for a test build)"
-          }
-
       - name: Fetch Arduino toolchain (arduino-cli + arduino:avr core)
         run: npm run fetch:toolchain
 
@@ -57,13 +42,9 @@ jobs:
       - name: Build installer
         run: npm run pack
 
-      - name: Check the installer does not ship plain-text solutions
+      - name: List the installer
         shell: pwsh
-        run: |
-          $hits = Get-ChildItem dist/win-unpacked -Recurse -Filter '*.ino' | Where-Object { $_.Name -match '^\d\d-' }
-          if ($hits) { $hits | ForEach-Object { Write-Error $_.FullName }; exit 1 }
-          if ("${{ startsWith(github.ref, 'refs/tags/v') }}" -eq 'true' -and -not (Test-Path dist/win-unpacked/resources/assets/solutions.enc)) { Write-Error 'release build has no solutions vault'; exit 1 }
-          Get-ChildItem dist/*.exe | ForEach-Object { "{0}  {1:N0} bytes" -f $_.Name, $_.Length }
+        run: Get-ChildItem dist/*.exe | ForEach-Object { "{0}  {1:N0} bytes" -f $_.Name, $_.Length }
 
       - uses: actions/upload-artifact@v4
         with:

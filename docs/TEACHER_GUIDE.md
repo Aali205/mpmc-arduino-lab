@@ -43,23 +43,17 @@ four steps: read the circuit diagram, wire the parts on the breadboard and
 - A green ✓ in the sidebar marks an experiment whose wiring check passed and
   whose sketch ran.
 
-## 4. Teacher mode and the solutions
+## 4. Solutions and the Teacher button
 
-The 10 solution sketches are encrypted inside the app and open only with the
-**teacher passcode**. Click **🔒 Teacher** in the top bar and enter it.
+Every built-in experiment has a full solution. The **Solution (wiring + code)**
+button on the experiment card places the reference wiring on the breadboard
+and loads the solution sketch into the editor. It is available to everyone and
+needs no passcode; it is hidden during an exam.
 
-- The passcode of a freshly built installer is set when the installer is built
-  (see *Building*, below). **Change it** on each lab PC the first time, in
-  *Teacher mode → Change passcode*. The new passcode is stored, encrypted, only
-  on that PC. To return to the build passcode, delete
-  `%APPDATA%\MPMC Arduino Lab\solutions.enc`.
-- After five wrong attempts the dialog locks for 30 seconds.
-- While unlocked, the **Solution** button loads the solution sketch of the
-  current experiment into the editor. Lock again (*Lock*) before leaving the
-  PC; closing the app also locks it.
-
-The passcode is never stored anywhere: without it the solutions cannot be
-decrypted. Choose a long passcode and do not share it with students.
+The **Teacher** button in the top bar opens the exam settings and the list of
+exam results on this PC (sections 5 and 6). There is no passcode on it either,
+so set up the exam right before it starts and keep students away from the
+settings until then.
 
 ## 5. Exam mode
 
@@ -95,14 +89,11 @@ after the exam: they sit on the student's machine and are not tamper-proof.
 On a PC with Node.js 22+ and the project folder:
 
 ```powershell
-$env:MPMC_TEACHER_PASSCODE = "a-long-secret-passcode"
-npm run encrypt:solutions
 npm run pack
 ```
 
-The first command encrypts `sketches/solutions/*.ino` into
-`assets/solutions.enc`; the second writes `dist\MPMC Arduino Lab Setup <version>.exe`.
-Without the variable the development passcode `mpmc2026` is used — never ship that.
+This writes `dist\MPMC Arduino Lab Setup <version>.exe`. The solution sketches
+in `sketches/solutions/` are built into it; edit one and rebuild to change it.
 
 ---
 
@@ -143,21 +134,15 @@ Without the variable the development passcode `mpmc2026` is used — never ship 
   استعمل منزلق *إضاءة الغرفة* في تجربة المقاومة الضوئية.
 - علامة ✓ الخضراء في القائمة الجانبية تعني أن فحص التوصيل نجح وأن الكود اشتغل.
 
-## ٤. وضع المدرّس والحلول
+## ٤. الحلول وزر المدرّس
 
-حلول التجارب العشر مشفّرة داخل البرنامج ولا تُفتح إلا **بكلمة مرور المدرّس**.
-اضغط **🔒 المدرّس** في الشريط العلوي وأدخلها.
+لكل تجربة من التجارب الأساسية حل كامل. زر **الحل (التوصيل + الكود)** في بطاقة
+التجربة يضع التوصيل المرجعي على لوحة التجارب ويحمّل كود الحل في المحرر. الزر
+متاح للجميع بلا كلمة مرور، ويُخفى أثناء الامتحان.
 
-- كلمة مرور المثبّت الجديد تُحدَّد عند بناء المثبّت (انظر *البناء* أدناه).
-  **غيّرها** على كل جهاز في أول مرة من *وضع المدرّس → تغيير كلمة المرور*.
-  تُحفظ الكلمة الجديدة مشفّرة على ذلك الجهاز فقط. للرجوع إلى كلمة مرور البناء
-  احذف الملف `%APPDATA%\MPMC Arduino Lab\solutions.enc`.
-- بعد خمس محاولات خاطئة يُقفل الحوار ٣٠ ثانية.
-- أثناء الفتح يحمّل زر **الحل** حل التجربة الحالية في المحرر. اقفل (*قفل*)
-  قبل ترك الجهاز؛ إغلاق البرنامج يقفله أيضاً.
-
-كلمة المرور لا تُخزَّن في أي مكان: بدونها لا يمكن فك تشفير الحلول. اختر كلمة
-مرور طويلة ولا تشاركها مع الطلاب.
+زر **المدرّس** في الشريط العلوي يفتح إعدادات الامتحان وقائمة نتائج الامتحانات على
+هذا الجهاز (القسمان ٥ و٦). لا كلمة مرور عليه أيضاً، فاضبط الامتحان قبل بدئه مباشرة
+وأبعد الطلاب عن الإعدادات حتى ذلك الحين.
 
 ## ٥. وضع الامتحان
 
@@ -190,11 +175,8 @@ Without the variable the development passcode `mpmc2026` is used — never ship 
 على جهاز فيه Node.js 22+ ومجلد المشروع:
 
 ```powershell
-$env:MPMC_TEACHER_PASSCODE = "a-long-secret-passcode"
-npm run encrypt:solutions
 npm run pack
 ```
 
-الأمر الأول يشفّر `sketches/solutions/*.ino` إلى `assets/solutions.enc`؛ الثاني
-يكتب `dist\MPMC Arduino Lab Setup <version>.exe`. بدون المتغير تُستعمل كلمة مرور
-التطوير `mpmc2026` — لا تشحنها أبداً.
+يكتب هذا الأمر `dist\MPMC Arduino Lab Setup <version>.exe`. حلول التجارب في
+`sketches/solutions/` تُضمَّن فيه؛ عدّل أحدها وأعد البناء لتغييره.

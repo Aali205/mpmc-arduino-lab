@@ -10,8 +10,8 @@ directories:
   output: dist
   buildResources: resources
 
-# The compiled app (electron-vite writes to out/). Never the sketches/ folder:
-# the plain-text solutions must not ship — only the encrypted assets/solutions.enc.
+# The compiled app (electron-vite writes to out/). The solution sketches are
+# bundled into the renderer as text at build time.
 files:
   - out/**
   - package.json
@@ -30,8 +30,6 @@ extraResources:
       - '!library_index.json*'
       - '!packages/arduino/tools/arduinoOTA/**'
       - '!packages/arduino/tools/avrdude/**'
-  - from: assets
-    to: assets
   - from: THIRD_PARTY_LICENSES.md
     to: THIRD_PARTY_LICENSES.md
   - from: docs/TEACHER_GUIDE.md

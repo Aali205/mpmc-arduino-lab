@@ -29,18 +29,6 @@ export interface ToolchainInfo {
   error?: string;
 }
 
-// ---------------------------------------------------------------- teacher / vault
-export interface TeacherStatus {
-  unlocked: boolean;
-  /** a passcode set from inside the app replaces the build-time one */
-  customPasscode: boolean;
-  /** folder where exam result files are written */
-  resultsDir: string;
-}
-
-/** 'missing': this build carries no solutions vault at all */
-export type UnlockResult = { ok: true } | { ok: false; reason: 'wrong' | 'locked' | 'missing'; retryInSec: number };
-
 // ---------------------------------------------------------------- exam mode
 export interface ExamConfig {
   /** experiments the teacher allows in the exam */
@@ -94,31 +82,16 @@ export interface ExamResultSummary {
 export interface MpmcBridge {
   compile(source: string): Promise<CompileResult>;
   toolchainInfo(): Promise<ToolchainInfo>;
-  teacherStatus(): Promise<TeacherStatus>;
-  teacherUnlock(passcode: string): Promise<UnlockResult>;
-  teacherLock(): Promise<void>;
-  /** rejects while locked */
-  teacherSolution(experimentId: number): Promise<string>;
-  /** rejects while locked */
-  teacherChangePasscode(newPasscode: string): Promise<void>;
   examGetConfig(): Promise<ExamConfig>;
-  /** rejects while locked */
   examSetConfig(config: ExamConfig): Promise<void>;
   examSave(result: ExamResult): Promise<{ path: string }>;
-  /** rejects while locked */
   examList(): Promise<ExamResultSummary[]>;
-  /** rejects while locked */
   examOpenFolder(): Promise<void>;
 }
 
 export const IPC = {
   compile: 'compiler:compile',
   toolchainInfo: 'compiler:info',
-  teacherStatus: 'teacher:status',
-  teacherUnlock: 'teacher:unlock',
-  teacherLock: 'teacher:lock',
-  teacherSolution: 'teacher:solution',
-  teacherChangePasscode: 'teacher:change-passcode',
   examGetConfig: 'exam:get-config',
   examSetConfig: 'exam:set-config',
   examSave: 'exam:save',

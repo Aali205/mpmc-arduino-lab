@@ -3,8 +3,7 @@
  * before any page script runs; in a plain browser (the GitHub Pages demo) it is
  * missing, so this module installs a stand-in that makes the front end usable:
  * wiring, checks, diagrams, languages and the emulator UI work, while Verify /
- * Upload explain that compiling needs the installed desktop app. There is no
- * solutions vault in the demo, so teacher mode cannot unlock anything.
+ * Upload explain that compiling needs the installed desktop app.
  */
 import { DEFAULT_EXAM_CONFIG, type ExamConfig, type ExamResult, type MpmcBridge } from '../shared/ipc';
 import { onLangChange, t } from './i18n';
@@ -30,15 +29,6 @@ function webBridge(): MpmcBridge {
   return {
     compile: async () => ({ ok: false, output: compileMessage(), diagnostics: [], durationMs: 0 }),
     toolchainInfo: async () => ({ arduinoCliVersion: '', core: 'arduino:avr', fqbn: 'arduino:avr:mega', ok: false, error: 'browser demo (no compiler)' }),
-    teacherStatus: async () => ({ unlocked: false, customPasscode: false, resultsDir: 'browser storage' }),
-    teacherUnlock: async () => ({ ok: false, reason: 'missing', retryInSec: 0 }),
-    teacherLock: async () => undefined,
-    teacherSolution: async () => {
-      throw new Error('no solutions in the browser demo');
-    },
-    teacherChangePasscode: async () => {
-      throw new Error('no solutions in the browser demo');
-    },
     examGetConfig: async () => {
       const raw = localStorage.getItem(CONFIG_KEY);
       return raw ? ({ ...DEFAULT_EXAM_CONFIG, ...(JSON.parse(raw) as ExamConfig) }) : { ...DEFAULT_EXAM_CONFIG };

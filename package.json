@@ -1,7 +1,7 @@
 {
   "name": "mpmc-arduino-lab",
   "productName": "MPMC Arduino Lab",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Offline Arduino Mega 2560 lab simulator for the MPMC course",
   "main": "./out/main/index.js",
   "private": true,
@@ -16,7 +16,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:pinmap": "node scripts/gen-pinmap.mjs",
-    "encrypt:solutions": "node scripts/encrypt-solutions.mjs",
     "gen:icon": "node scripts/gen-icon.mjs",
     "fetch:toolchain": "node scripts/fetch-toolchain.mjs",
     "pack": "electron-vite build && electron-builder --win nsis --config electron-builder.yml --publish never"

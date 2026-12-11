@@ -17,9 +17,6 @@ Check 'avr-gcc'             (Test-Path (Join-Path $res 'vendor\arduino-data\pack
 Check 'no avrdude shipped'  (-not (Test-Path (Join-Path $res 'vendor\arduino-data\packages\arduino\tools\avrdude')))
 # arduino-cli creates an empty staging folder on first run; the installer must not ship downloads in it
 Check 'no staging shipped'  (@(Get-ChildItem (Join-Path $res 'vendor\arduino-data\staging') -Recurse -Force -ErrorAction SilentlyContinue).Count -eq 0)
-Check 'solutions.enc'       (Test-Path (Join-Path $res 'assets\solutions.enc'))
-# the Arduino core ships library example .ino files; only our numbered solutions must be absent
-Check 'no plain solutions'  (-not (Get-ChildItem -Path $app -Recurse -Filter '*.ino' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d\d-' -or (Select-String -Path $_.FullName -Pattern 'Experiment \d+:' -Quiet) }))
 Check 'teacher guide'       (Test-Path (Join-Path $res 'TEACHER_GUIDE.md'))
 Check 'licences'            (Test-Path (Join-Path $res 'THIRD_PARTY_LICENSES.md'))
 
