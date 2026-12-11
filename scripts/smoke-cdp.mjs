@@ -319,7 +319,7 @@ await sleep(800);
 const s7saved = await evaluate(`document.getElementById('exam-save-msg').textContent`);
 await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
 console.log('scenario 7:', JSON.stringify({ ...s7a, ...s7b, saved: s7saved }));
-const ok7 = s7a.bench === 2 && s7a.wires >= 2 && /ledPin = 13/.test(s7a.sol) && /Ideal wiring placed/.test(s7a.msg) && /Solution placed/.test(s7a.status) && s7a.solutionShown && s7b.dialog && s7b.noPasscode && s7b.checks === 10 && s7b.examBarHidden && /Saved/.test(s7saved);
+const ok7 = s7a.bench === 2 && s7a.wires >= 2 && /Experiment 1: Blink/.test(s7a.sol) && /Ideal wiring placed/.test(s7a.msg) && /Solution placed/.test(s7a.status) && s7a.solutionShown && s7b.dialog && s7b.noPasscode && s7b.checks === 10 && s7b.examBarHidden && /Saved/.test(s7saved);
 
 // --- Scenario 8: exam mode — restricted UI, timed, result file -------------
 await evaluate(`document.getElementById('btn-exam').click(); 0`);
