@@ -89,6 +89,8 @@
               <button id="btn-check" data-i18n="checkWiring"></button>
               <button id="btn-autowire" data-i18n="autoWire"></button>
               <button id="btn-unplug" data-i18n="unplugAll"></button>
+              <button id="btn-edit-exp" class="custom-only" data-i18n="editExperiment" hidden></button>
+              <button id="btn-delete-exp" class="custom-only danger" data-i18n="deleteExperiment" hidden></button>
             </div>
             <div id="diagram" class="diagram" hidden></div>
           </div>
@@ -260,6 +262,31 @@
         <p id="exam-done-score" class="ok-line"></p>
         <p id="exam-done-path" class="hint" dir="ltr"></p>
         <div class="btn-row end"><button value="close" class="teal small" data-i18n="close"></button></div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-custom" class="dlg">
+      <form method="dialog" class="dlg-body">
+        <h2 id="custom-heading" data-i18n="newExperiment"></h2>
+        <p class="hint" data-i18n="customIntro"></p>
+        <div class="field-row">
+          <label class="field"><span data-i18n="customTitleAr"></span><input id="custom-title-ar" type="text" maxlength="80" dir="rtl" /></label>
+          <label class="field"><span data-i18n="customTitleEn"></span><input id="custom-title-en" type="text" maxlength="80" dir="ltr" /></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span data-i18n="customDescAr"></span><textarea id="custom-desc-ar" rows="3" maxlength="600" dir="rtl"></textarea></label>
+          <label class="field"><span data-i18n="customDescEn"></span><textarea id="custom-desc-en" rows="3" maxlength="600" dir="ltr"></textarea></label>
+        </div>
+        <label class="field"><span data-i18n="customParts"></span><input id="custom-parts" type="text" maxlength="200" /></label>
+        <label class="field"><span data-i18n="customPins"></span><input id="custom-pins" type="text" maxlength="200" dir="ltr" placeholder="13 LED, 8 button, A0 pot" /><span class="hint" data-i18n="customPinsHint"></span></label>
+        <label class="field"><span data-i18n="customWiring"></span><textarea id="custom-wiring" rows="2" maxlength="600"></textarea></label>
+        <label class="check-label"><input id="custom-use-bench" type="checkbox" /> <span data-i18n="customUseBench"></span></label>
+        <label class="check-label" id="custom-use-sketch-row"><input id="custom-use-sketch" type="checkbox" /> <span data-i18n="customUseSketch"></span></label>
+        <div id="custom-error" class="err-line"></div>
+        <div class="btn-row end">
+          <button value="cancel" class="small" data-i18n="cancel"></button>
+          <button id="btn-save-custom" type="button" class="teal small" data-i18n="save"></button>
+        </div>
       </form>
     </dialog>
 

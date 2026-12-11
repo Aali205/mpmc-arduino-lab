@@ -3,7 +3,8 @@
 // with a breadboard button (1 kHz on pin 9 while held), 3 pot → PWM
 // brightness, 4 LED without resistor burns out, 5 button without pull-down
 // floats, 6 compile error underlined, 7 teacher passcode unlocks the solution,
-// 8 exam mode (restricted UI, timer, result file). Saves screenshots to .tmp/.
+// 8 exam mode (restricted UI, timer, result file), 9 a student-made
+// experiment (create, reference wiring, edit, reload, delete). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
 //   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
@@ -420,11 +421,109 @@ const checks8 = {
   timer: /^(1:00|0:5\d)$/.test(s8.timer),
   cleanBench: s8.bench === 0 && /1 of 1/.test(s8.badge),
   submitted: s8done.dialog && /Wiring 1\/1 · Sketch ran 1\/1 · Total 2\/2/.test(s8done.score) && /exam-results/.test(s8done.path),
-  backToPractice: !s8done.exam && s8done.sidebar === 10 && !s8done.barShown && s8done.practiceSketchBack,
+  backToPractice: !s8done.exam && s8done.sidebar === 11 /* 10 experiments + the "new experiment" row */ && !s8done.barShown && s8done.practiceSketchBack,
   teacherSeesResult: s8rows.some((r) => r[1] === 'Test Student' && r[2] === '2026-001' && r[4].startsWith('2/2')),
 };
 console.log('scenario 8 checks:', JSON.stringify(checks8));
 const ok8 = Object.values(checks8).every(Boolean);
+
+// --- Scenario 9: a student makes a new experiment ("تجربة جديدة") ---------
+console.log('teacher:', await lockTeacher());
+await selectSketch(1);
+const s9before = await evaluate(`({ rows: document.querySelectorAll('#exp-list li').length, add: !!document.getElementById('exp-add') })`);
+// the "+" row opens the form; a title is required
+await evaluate(`document.getElementById('exp-add').click(); 0`);
+await sleep(300);
+await evaluate(`document.getElementById('btn-save-custom').click(); 0`);
+const s9empty = await evaluate(`({ open: document.getElementById('dlg-custom').open, err: document.getElementById('custom-error').textContent, sketchRowHidden: document.getElementById('custom-use-sketch-row').hidden })`);
+// put two parts on the bench first so "save the current breadboard" has something to keep
+await evaluate(`(() => { const { store, idealWiring } = window.__mpmc; store.replace(idealWiring(1)); return 0; })()`);
+await evaluate(`(() => {
+  document.getElementById('custom-title-ar').value = 'عدّاد الضغطات';
+  document.getElementById('custom-title-en').value = 'Press counter';
+  document.getElementById('custom-desc-en').value = 'Count button presses and print them on Serial.';
+  document.getElementById('custom-parts').value = '1 button, 1 LED, 220Ω + 10kΩ';
+  document.getElementById('custom-pins').value = '2 button, 13 LED, A0 pot';
+  document.getElementById('custom-wiring').value = 'Button to pin 2 with a 10kΩ pull-down.';
+  document.getElementById('custom-use-bench').checked = true;
+  document.getElementById('btn-save-custom').click();
+  return 0;
+})()`);
+await sleep(400);
+const s9 = await evaluate(`({
+  open: document.getElementById('dlg-custom').open,
+  rows: document.querySelectorAll('#exp-list li').length,
+  activeNo: document.querySelector('#exp-list li.active .n')?.textContent,
+  activeTitle: document.querySelector('#exp-list li.active .t1')?.textContent,
+  num: document.getElementById('exp-num').textContent,
+  title: document.getElementById('exp-title').textContent,
+  pins: document.getElementById('exp-pins').textContent,
+  badge: document.getElementById('exp-done').textContent,
+  template: window.__mpmc.editor.getValue().split(String.fromCharCode(10))[0],
+  bench: window.__mpmc.store.circuit.parts.length,
+  checkDisabled: document.getElementById('btn-check').disabled,
+  diagramDisabled: document.getElementById('btn-diagram').disabled,
+  editShown: !document.getElementById('btn-edit-exp').hidden,
+  saved: window.__mpmc.getCustoms().length,
+  refParts: window.__mpmc.getCustoms()[0]?.referenceCircuit?.parts.length,
+  tab: document.getElementById('tab-name').textContent,
+})`);
+console.log('scenario 9 created:', JSON.stringify(s9));
+// a new experiment starts with an empty bench; Auto-wire brings the saved reference back
+await evaluate(`window.__mpmc.store.clear(); document.getElementById('btn-autowire').click(); 0`);
+await sleep(200);
+const s9auto = await evaluate(`({ bench: window.__mpmc.store.circuit.parts.length, msg: document.getElementById('wiring-msgs').textContent })`);
+// edit: rename, keep the reference wiring
+await evaluate(`document.getElementById('btn-edit-exp').click(); 0`);
+await sleep(300);
+const s9edit = await evaluate(`({ heading: document.getElementById('custom-heading').textContent, titleEn: document.getElementById('custom-title-en').value, pins: document.getElementById('custom-pins').value })`);
+await evaluate(`document.getElementById('custom-title-en').value = 'Press counter v2'; document.getElementById('btn-save-custom').click(); 0`);
+await sleep(300);
+// it survives a reload and sits after the 10 built-ins
+await evaluate(`window.__mpmc.editor.setValue('// my counter sketch'); window.__mpmc.selectExperiment(1); 0`);
+await send('Page.reload');
+await sleep(2500);
+for (let i = 0; i < 60; i++) {
+  if (await evaluate(`document.getElementById('toolchain')?.textContent ?? ''`)) break;
+  await sleep(500);
+}
+await setLang('en');
+const customId = await evaluate(`window.__mpmc.getCustoms()[0]?.id ?? 0`);
+await evaluate(`window.__mpmc.selectExperiment(${customId}); 0`);
+await sleep(200);
+const s9reload = await evaluate(`({
+  rows: document.querySelectorAll('#exp-list li').length,
+  title: document.getElementById('exp-title').textContent,
+  num: document.getElementById('exp-num').textContent,
+  sketch: window.__mpmc.editor.getValue(),
+  refParts: window.__mpmc.getCustoms()[0]?.referenceCircuit?.parts.length,
+})`);
+await screenshot('.tmp/smoke-custom.png');
+// delete: back to experiment 1, storage cleaned
+await evaluate(`window.confirm = () => true; document.getElementById('btn-delete-exp').click(); 0`);
+await sleep(300);
+const s9del = await evaluate(`({
+  rows: document.querySelectorAll('#exp-list li').length,
+  num: document.getElementById('exp-num').textContent,
+  saved: window.__mpmc.getCustoms().length,
+  leftovers: Object.keys(localStorage).filter(k => k.endsWith('.${customId}')).length,
+  editHidden: document.getElementById('btn-edit-exp').hidden,
+})`);
+console.log('scenario 9 after:', JSON.stringify({ s9auto, s9edit, s9reload: { ...s9reload, sketch: s9reload.sketch.slice(0, 20) }, s9del }));
+const checks9 = {
+  addRow: s9before.rows === 11 && s9before.add,
+  titleRequired: s9empty.open && s9empty.err.length > 0 && s9empty.sketchRowHidden,
+  created: !s9.open && s9.rows === 12 && s9.activeNo === '11' && s9.activeTitle === 'Press counter' && s9.num === '11' && s9.title === 'Press counter',
+  pins: s9.pins === 'D2 (button), D13 (LED), A0 (pot)',
+  freshExperiment: s9.template.includes('11: Press counter') && s9.bench === 0 && s9.badge === 'custom' && s9.tab === 'sketch_press_counter_101.ino',
+  restricted: s9.checkDisabled && s9.diagramDisabled && s9.editShown && s9.saved === 1 && s9.refParts === 2,
+  autoWire: s9auto.bench === 2 && /Reference wiring placed/.test(s9auto.msg),
+  edit: /Edit experiment/.test(s9edit.heading) && s9edit.titleEn === 'Press counter' && s9edit.pins === '2 button, 13 LED, A0 pot',
+  reload: s9reload.rows === 12 && s9reload.title === 'Press counter v2' && s9reload.num === '11' && s9reload.sketch === '// my counter sketch' && s9reload.refParts === 2,
+  deleted: s9del.rows === 11 && s9del.num === '1' && s9del.saved === 0 && s9del.leftovers === 0 && s9del.editHidden,
+};
+console.log('scenario 9 checks:', JSON.stringify(checks9));
+const ok9 = Object.values(checks9).every(Boolean);
 
 // --- Arabic screenshot of the finished state ------------------------------
 console.log('teacher:', await unlockTeacher());
@@ -436,8 +535,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

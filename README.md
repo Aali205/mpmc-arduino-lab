@@ -38,6 +38,20 @@ The teacher solutions are **not** in this repository: only the encrypted
 `assets/solutions.enc` is. To re-encrypt your own `sketches/solutions/*.ino`
 set `MPMC_TEACHER_PASSCODE` and run `npm run encrypt:solutions`.
 
+## New experiment / تجربة جديدة
+
+The last row of the experiments list, **+ تجربة جديدة**, opens a form where a
+student or teacher describes their own experiment: title and goal (Arabic and
+English), parts list, pins used (e.g. `2 button, 13 LED, A0 pot`) and wiring
+notes. It is added to the list as experiment 11, 12, … with its own sketch and
+breadboard, saved on that computer. Optional: keep the current breadboard as
+the reference wiring (Auto-wire loads it) and, for an unlocked teacher, the
+current code as the solution. Custom experiments have no automatic wiring
+check or schematic and are not part of exam mode. Edit / delete from the card.
+
+آخر صف في قائمة التجارب **+ تجربة جديدة** يفتح نموذجاً يصف فيه الطالب أو المدرّس
+تجربته الخاصة، فتُضاف إلى القائمة بكود ولوحة توصيل خاصين بها وتُحفظ على الجهاز.
+
 ## Layout: two full-size views
 
 The window opens maximised with two tabs under the header. **Board &

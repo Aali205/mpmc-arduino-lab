@@ -4,7 +4,8 @@ import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
 import { WIRE_COLORS, type Circuit, type LedColor, type PartKind } from '../circuit/parts';
 import type { Warning } from '../circuit/solver';
 import type { PinSummary } from '../emulator/pinMonitor';
-import { EXPERIMENTS, experimentById, type Experiment } from '../experiments/catalog';
+import { EXPERIMENTS, type Experiment } from '../experiments/catalog';
+import { buildCustomExperiment, isCustom, nextCustomId, parseCustomList, toInput, type CustomExperiment } from '../experiments/custom';
 import { formatRemaining, remainingMs, scoreExam, startSession, type ExamSession } from '../experiments/exam';
 import { EXPECTED, idealWiring } from '../experiments/wiring';
 import type { CompileResult, ExamConfig, ExamExperimentResult, ExamResult, MpmcBridge } from '../shared/ipc';
@@ -28,6 +29,7 @@ const CARD_PINS = [8, 9, 10, 11, 12, 13, 54];
 const KEY_EXP = 'mpmc.exp';
 const KEY_DONE = 'mpmc.done';
 const KEY_EXAM = 'mpmc.exam.session';
+const KEY_CUSTOM = 'mpmc.custom';
 const PLOT_COLORS = ['#14b8a6', '#f59e0b', '#60a5fa', '#f472b6', '#a3e635'];
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -73,7 +75,20 @@ applyI18n();
 const editor: Editor = createEditor($<HTMLDivElement>('editor'));
 
 // ---------------------------------------------------------------- state
+/** experiments made in the app ("تجربة جديدة"), kept on this computer */
+let customs: CustomExperiment[] = parseCustomList(localStorage.getItem(KEY_CUSTOM));
+const saveCustoms = (): void => localStorage.setItem(KEY_CUSTOM, JSON.stringify(customs));
+const allExperiments = (): readonly Experiment[] => [...EXPERIMENTS, ...customs];
+function expById(id: number): Experiment {
+  const e = allExperiments().find((x) => x.id === id);
+  if (!e) throw new Error(`No experiment ${id}`);
+  return e;
+}
+/** built-ins show their id; custom ones continue the numbering after them */
+const displayNo = (e: Experiment): number => (isCustom(e) ? EXPERIMENTS.length + customs.indexOf(e) + 1 : e.id);
+
 let currentId = Number(localStorage.getItem(KEY_EXP) ?? '1') || 1;
+if (!allExperiments().some((e) => e.id === currentId)) currentId = 1;
 const done = new Set<number>(JSON.parse(localStorage.getItem(KEY_DONE) ?? '[]') as number[]);
 /** experiments whose last wiring check passed / whose sketch ran, this session or earlier */
 const wiringOk = new Set<number>();
@@ -87,7 +102,7 @@ const keyCircuit = (id: number, inExam = exam !== null): string => `${inExam ? '
 const keySketch = (id: number, inExam = exam !== null): string => `${inExam ? 'mpmc.exam' : 'mpmc'}.sketch.${id}`;
 
 function sketchTemplate(e: Experiment): string {
-  return `// ${t('experiment')} ${e.id}: ${e.title.en}\n// ${e.title.ar}\n\nvoid setup() {\n  \n}\n\nvoid loop() {\n  \n}\n`;
+  return `// ${t('experiment')} ${displayNo(e)}: ${e.title.en}\n// ${e.title.ar}\n\nvoid setup() {\n  \n}\n\nvoid loop() {\n  \n}\n`;
 }
 
 function saveDone(): void {
@@ -104,18 +119,18 @@ function markProgress(): void {
   }
 }
 
-const visibleExperiments = (): readonly Experiment[] => (exam ? EXPERIMENTS.filter((e) => exam!.experimentIds.includes(e.id)) : EXPERIMENTS);
+const visibleExperiments = (): readonly Experiment[] => (exam ? EXPERIMENTS.filter((e) => exam!.experimentIds.includes(e.id)) : allExperiments());
 
 function renderSidebar(): void {
   const list = $<HTMLUListElement>('exp-list');
   list.replaceChildren(
     ...visibleExperiments().map((e) => {
       const li = document.createElement('li');
-      li.className = (e.id === currentId ? 'active ' : '') + (!exam && done.has(e.id) ? 'done' : '');
+      li.className = (e.id === currentId ? 'active ' : '') + (!exam && done.has(e.id) ? 'done ' : '') + (isCustom(e) ? 'custom' : '');
       li.dataset['id'] = String(e.id);
       const n = document.createElement('span');
       n.className = 'n';
-      n.textContent = String(e.id);
+      n.textContent = String(displayNo(e));
       const titles = document.createElement('div');
       const t1 = document.createElement('div');
       t1.className = 't1';
@@ -132,6 +147,22 @@ function renderSidebar(): void {
       return li;
     }),
   );
+  if (!exam) {
+    const li = document.createElement('li');
+    li.className = 'add';
+    li.id = 'exp-add';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = '+';
+    const titles = document.createElement('div');
+    const t1 = document.createElement('div');
+    t1.className = 't1';
+    t1.textContent = t('newExperiment');
+    titles.append(t1);
+    li.append(n, titles);
+    li.addEventListener('click', () => openCustomDialog(null));
+    list.appendChild(li);
+  }
 }
 
 function pinLabel(pin: number): string {
@@ -139,8 +170,10 @@ function pinLabel(pin: number): string {
 }
 
 function renderCard(): void {
-  const e = experimentById(currentId);
-  $('exp-num').textContent = String(e.id);
+  const e = expById(currentId);
+  const custom = isCustom(e);
+  $('exp-num').textContent = String(displayNo(e));
+  $('exp-num').classList.toggle('custom', custom);
   $('exp-title').textContent = tm(e.title);
   $('exp-title-alt').textContent = e.title[otherLang()];
   $('exp-desc').textContent = tm(e.description);
@@ -155,8 +188,14 @@ function renderCard(): void {
     badge.hidden = !done.has(e.id);
     badge.textContent = `✓ ${t('done')}`;
   }
+  if (custom && !exam && !done.has(e.id)) {
+    badge.hidden = false;
+    badge.textContent = t('customBadge');
+  }
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.custom-only')) b.hidden = !custom || exam !== null;
   tabName.textContent = `sketch_${e.slug.replace(/-/g, '_')}.ino`;
   if (!diagram.hidden) diagram.replaceChildren(renderSchematic(e.id));
+  applyModeRestrictions();
 }
 
 function setWiringMessage(text: string, cls = 'msgs muted'): void {
@@ -242,7 +281,7 @@ function selectExperiment(id: number): void {
   if (booted) localStorage.setItem(keySketch(currentId), editor.getValue());
   currentId = id;
   localStorage.setItem(KEY_EXP, String(id));
-  const e = experimentById(id);
+  const e = expById(id);
   editor.setValue(localStorage.getItem(keySketch(id)) ?? sketchTemplate(e));
   editor.clearDiagnostics();
   store.replace(readCircuit(keyCircuit(id)));
@@ -291,13 +330,27 @@ $('btn-unplug').addEventListener('click', () => {
 });
 btnAutowire.addEventListener('click', () => {
   if (exam) return;
+  const e = expById(currentId);
+  if (isCustom(e)) {
+    if (!e.referenceCircuit) {
+      setWiringMessage(t('customNoReference'));
+      return;
+    }
+    store.replace(e.referenceCircuit);
+    showCheck(null);
+    setWiringMessage(t('customReferencePlaced'));
+    return;
+  }
   store.replace(idealWiring(currentId));
   showCheck(null);
   setWiringMessage(t('idealPlaced'));
 });
 $('btn-check').addEventListener('click', () => {
   const spec = EXPECTED[currentId];
-  if (!spec) return;
+  if (!spec) {
+    setWiringMessage(t('customNoCheck'));
+    return;
+  }
   const rep = checkWiring(store.circuit, spec);
   showCheck(rep);
   if (rep.ok) {
@@ -307,17 +360,31 @@ $('btn-check').addEventListener('click', () => {
 });
 btnDiagram.addEventListener('click', () => {
   if (exam && !exam.config.allowDiagram) return;
+  if (isCustom(expById(currentId))) {
+    setWiringMessage(t('customNoDiagram'));
+    return;
+  }
   diagram.hidden = !diagram.hidden;
   if (!diagram.hidden) diagram.replaceChildren(renderSchematic(currentId));
 });
 $('btn-new').addEventListener('click', () => {
-  editor.setValue(sketchTemplate(experimentById(currentId)));
+  editor.setValue(sketchTemplate(expById(currentId)));
   editor.clearDiagnostics();
 });
 btnSolution.addEventListener('click', async () => {
   if (exam) return;
   if (!teacherUnlocked) {
     openTeacherDialog();
+    return;
+  }
+  const e = expById(currentId);
+  if (isCustom(e)) {
+    if (!e.solution) {
+      setStatus(t('customNoSolution'));
+      return;
+    }
+    editor.setValue(e.solution);
+    editor.clearDiagnostics();
     return;
   }
   try {
@@ -656,10 +723,13 @@ function applyModeRestrictions(): void {
   btnSolution.classList.toggle('locked', !teacherUnlocked);
   btnSolution.title = teacherUnlocked ? t('solutionUnlockedNote') : t('solutionLocked');
   btnSolution.hidden = exam !== null;
+  const custom = isCustom(expById(currentId));
   btnAutowire.disabled = exam !== null;
-  btnAutowire.title = exam ? t('examAutoWireOff') : '';
-  btnDiagram.disabled = exam !== null && !exam.config.allowDiagram;
-  btnDiagram.title = btnDiagram.disabled ? t('examDiagramOff') : '';
+  btnAutowire.title = exam ? t('examAutoWireOff') : custom ? t('customUseBench') : '';
+  btnDiagram.disabled = (exam !== null && !exam.config.allowDiagram) || custom;
+  btnDiagram.title = exam && !exam.config.allowDiagram ? t('examDiagramOff') : custom ? t('customNoDiagram') : '';
+  $<HTMLButtonElement>('btn-check').disabled = custom;
+  $<HTMLButtonElement>('btn-check').title = custom ? t('customNoCheck') : '';
   btnExam.hidden = exam !== null;
   examBar.hidden = exam === null;
 }
@@ -915,9 +985,101 @@ $('btn-submit-exam').addEventListener('click', () => {
   if (confirm(t('confirmSubmit'))) void submitExam('manual');
 });
 
+// ---------------------------------------------------------------- custom experiments
+const dlgCustom = $<HTMLDialogElement>('dlg-custom');
+/** id being edited, or null when creating */
+let editingCustomId: number | null = null;
+const customField = (id: string): HTMLInputElement | HTMLTextAreaElement => $<HTMLInputElement | HTMLTextAreaElement>(id);
+
+function openCustomDialog(id: number | null): void {
+  if (exam) return;
+  editingCustomId = id;
+  const existing = id === null ? null : customs.find((c) => c.id === id) ?? null;
+  const v = existing ? toInput(existing) : { titleAr: '', titleEn: '', descAr: '', descEn: '', parts: '', pins: '', wiring: '' };
+  customField('custom-title-ar').value = v.titleAr;
+  customField('custom-title-en').value = v.titleEn;
+  customField('custom-desc-ar').value = v.descAr;
+  customField('custom-desc-en').value = v.descEn;
+  customField('custom-parts').value = v.parts;
+  customField('custom-pins').value = v.pins;
+  customField('custom-wiring').value = v.wiring;
+  $<HTMLInputElement>('custom-use-bench').checked = false;
+  $<HTMLInputElement>('custom-use-sketch').checked = false;
+  $('custom-use-sketch-row').hidden = !teacherUnlocked;
+  $('custom-error').textContent = '';
+  $('custom-heading').textContent = existing ? t('editExperimentTitle') : t('newExperiment');
+  dlgCustom.showModal();
+  customField('custom-title-ar').focus();
+}
+
+function saveCustomDialog(): void {
+  const input = {
+    titleAr: customField('custom-title-ar').value,
+    titleEn: customField('custom-title-en').value,
+    descAr: customField('custom-desc-ar').value,
+    descEn: customField('custom-desc-en').value,
+    parts: customField('custom-parts').value,
+    pins: customField('custom-pins').value,
+    wiring: customField('custom-wiring').value,
+  };
+  if (!input.titleAr.trim() && !input.titleEn.trim()) {
+    $('custom-error').textContent = t('customTitleRequired');
+    return;
+  }
+  const existing = editingCustomId === null ? null : customs.find((c) => c.id === editingCustomId) ?? null;
+  const e = buildCustomExperiment(input, existing?.id ?? nextCustomId(allExperiments()));
+  if (existing) {
+    e.createdAt = existing.createdAt;
+    if (existing.referenceCircuit) e.referenceCircuit = existing.referenceCircuit;
+    if (existing.solution) e.solution = existing.solution;
+  }
+  if ($<HTMLInputElement>('custom-use-bench').checked) e.referenceCircuit = structuredClone(store.circuit);
+  if (teacherUnlocked && $<HTMLInputElement>('custom-use-sketch').checked) e.solution = editor.getValue();
+  if (existing) customs = customs.map((c) => (c.id === existing.id ? e : c));
+  else customs = [...customs, e];
+  saveCustoms();
+  dlgCustom.close();
+  if (existing && existing.id === currentId) {
+    // keep the student's sketch/circuit; just redraw the card and plot series
+    renderSidebar();
+    renderCard();
+    plotter.setSeries(e.pins.map((p, i) => ({ pin: p.pin, label: `${pinLabel(p.pin)} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
+  } else {
+    selectExperiment(e.id);
+  }
+  setStatus(t('customSaved'));
+}
+
+function deleteCustom(id: number): void {
+  if (!customs.some((c) => c.id === id)) return;
+  if (!confirm(t('confirmDeleteExperiment'))) return;
+  customs = customs.filter((c) => c.id !== id);
+  saveCustoms();
+  for (const inExam of [false, true]) {
+    localStorage.removeItem(keyCircuit(id, inExam));
+    localStorage.removeItem(keySketch(id, inExam));
+  }
+  done.delete(id);
+  saveDone();
+  if (currentId === id) {
+    booted = false; // nothing of the deleted experiment should be written back
+    selectExperiment(EXPERIMENTS[0]!.id);
+    booted = true;
+  } else {
+    renderSidebar();
+  }
+}
+
+$('btn-save-custom').addEventListener('click', saveCustomDialog);
+$('btn-edit-exp').addEventListener('click', () => openCustomDialog(currentId));
+$('btn-delete-exp').addEventListener('click', () => deleteCustom(currentId));
+
 // dev-only handle for the CDP smoke test (scripts/smoke-cdp.mjs)
 if (import.meta.env.DEV) {
-  (window as unknown as { __mpmc: unknown }).__mpmc = { store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam, setView, getView: () => view };
+  (window as unknown as { __mpmc: unknown }).__mpmc = {
+    store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam, setView, getView: () => view,
+    openCustomDialog, saveCustomDialog, deleteCustom, getCustoms: () => customs,
+  };
 }
 
 void window.mpmc.toolchainInfo().then((info) => {
