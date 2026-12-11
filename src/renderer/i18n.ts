@@ -21,6 +21,8 @@ export const S = {
   experiments: { en: 'Experiments', ar: 'التجارب' },
   viewBoard: { en: 'Board & experiments', ar: 'اللوحة والتجارب' },
   viewCode: { en: 'Code', ar: 'الكود' },
+  webDemoNotice: { en: 'Browser demo — wiring, checks, diagrams and the exam flow work here; Verify / Upload need the installed Windows app.', ar: 'نسخة عرض في المتصفح — التوصيل والفحص والمخططات ووضع الامتحان تعمل هنا؛ التحقق والرفع يحتاجان التطبيق المثبّت على ويندوز.' },
+  webDemoDownload: { en: 'Download for Windows', ar: 'تحميل لويندوز' },
   experiment: { en: 'Experiment', ar: 'التجربة' },
   parts: { en: 'Parts', ar: 'القطع' },
   pins: { en: 'Pins', ar: 'الأرجل' },

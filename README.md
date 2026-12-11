@@ -15,6 +15,12 @@ shows *unknown publisher* once: click **More info → Run anyway**.
 **مثبّت ويندوز:** من الرابط أعلاه حمّل ملف `Setup` وشغّله. لا يحتاج صلاحيات مدير
 ولا إنترنت بعد التثبيت. إذا ظهرت رسالة SmartScreen اضغط **More info ← Run anyway**.
 
+**Browser demo / نسخة العرض في المتصفح:** <https://aali205.github.io/mpmc-arduino-lab/>
+— the same front end running in the browser: experiments, breadboard wiring,
+wiring check, schematics, plots and exam mode. Verify / Upload need the real
+compiler, so they only work in the installed Windows app.
+نفس الواجهة تعمل في المتصفح للتجربة؛ التحقق والرفع يحتاجان التطبيق المثبّت.
+
 The installer is built by GitHub Actions (`.github/workflows/build.yml`) on
 every push; pushing a tag `vX.Y.Z` publishes it on the Releases page.
 

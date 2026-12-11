@@ -1,3 +1,5 @@
+// must come first: in a plain browser it installs window.mpmc before anything below uses it
+import './webBridge';
 import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
 import { WIRE_COLORS, type Circuit, type LedColor, type PartKind } from '../circuit/parts';
 import type { Warning } from '../circuit/solver';
