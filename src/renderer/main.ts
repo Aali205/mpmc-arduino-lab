@@ -1,5 +1,5 @@
 // must come first: in a plain browser it installs window.mpmc before anything below uses it
-import './webBridge';
+import { WEB_DEMO } from './webBridge';
 import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
 import { WIRE_COLORS, type Circuit, type LedColor, type PartKind } from '../circuit/parts';
 import type { Warning } from '../circuit/solver';
@@ -659,7 +659,8 @@ async function compile(): Promise<CompileResult | null> {
     showCompileResult(r);
     if (!r.ok) {
       const n = r.diagnostics.filter((d) => d.severity === 'error').length;
-      setStatus(t('compileFailed', { n }), 'err');
+      // the browser demo has no compiler at all: say so instead of "0 errors"
+      setStatus(WEB_DEMO ? t('webDemoNoCompiler') : t('compileFailed', { n }), 'err');
       setView('code');
       return null;
     }

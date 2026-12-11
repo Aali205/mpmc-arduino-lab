@@ -23,6 +23,7 @@ export const S = {
   viewCode: { en: 'Code', ar: 'الكود' },
   webDemoNotice: { en: 'Browser demo — wiring, checks, diagrams and the exam flow work here; Verify / Upload need the installed Windows app.', ar: 'نسخة عرض في المتصفح — التوصيل والفحص والمخططات ووضع الامتحان تعمل هنا؛ التحقق والرفع يحتاجان التطبيق المثبّت على ويندوز.' },
   webDemoDownload: { en: 'Download for Windows', ar: 'تحميل لويندوز' },
+  webDemoNoCompiler: { en: 'Browser demo: no compiler here. Verify / Upload and running the experiments work in the installed Windows app (download link above).', ar: 'نسخة المتصفح لا تحتوي على مترجم: التحقق والرفع وتشغيل التجارب تعمل في التطبيق المثبّت على ويندوز (رابط التحميل في الأعلى).' },
   experiment: { en: 'Experiment', ar: 'التجربة' },
   newExperiment: { en: 'New experiment', ar: 'تجربة جديدة' },
   editExperimentTitle: { en: 'Edit experiment', ar: 'تعديل التجربة' },

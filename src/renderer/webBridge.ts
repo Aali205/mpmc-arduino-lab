@@ -12,7 +12,9 @@ const DOWNLOAD_URL = 'https://github.com/Aali205/mpmc-arduino-lab/releases/lates
 const CONFIG_KEY = 'mpmc.web.examConfig';
 const RESULTS_KEY = 'mpmc.web.examResults';
 
-export const isWebDemo = (): boolean => typeof (window as { mpmc?: unknown }).mpmc === 'undefined';
+const isWebDemo = (): boolean => typeof (window as { mpmc?: unknown }).mpmc === 'undefined';
+/** true once the stand-in bridge is installed (plain browser, not Electron) */
+export const WEB_DEMO: boolean = isWebDemo();
 
 function compileMessage(): string {
   return [
@@ -67,7 +69,7 @@ function addNotice(): void {
   document.body.classList.add('web-demo');
 }
 
-if (isWebDemo()) {
+if (WEB_DEMO) {
   (window as unknown as { mpmc: MpmcBridge }).mpmc = webBridge();
   addNotice();
 }
