@@ -53,12 +53,38 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 .select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .check-label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
 
-/* ---- layout ---- */
+/* ---- layout: a view bar + one full-size pane at a time ---- */
 .app {
   flex: 1; min-height: 0;
-  display: grid; grid-template-columns: 230px minmax(560px, 1.25fr) minmax(400px, 1fr);
-  gap: 10px; padding: 10px;
+  display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px;
 }
+.viewbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.view-tabs { display: flex; gap: 6px; }
+.view-tab { font-size: 15px; padding: 8px 20px; border-radius: 10px; }
+.view-tab.active { background: var(--accent-2); border-color: var(--accent); color: #ccfbf1; font-weight: 700; }
+.pane { flex: 1; min-height: 0; }
+
+/* Board view: experiments + card in a narrow column, the workbench takes the rest */
+.pane.board { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 10px; }
+.board .left { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.board .sidebar { flex: 0 1 auto; overflow-y: auto; }
+.board .exp-card { flex: 1 1 0; min-height: 220px; overflow-y: auto; }
+.board .stage { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.under-bench { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.under-bench .plot-card { grid-column: 1 / 3; }
+@media (min-width: 1700px) {
+  /* wide lab monitors: wiring, pins and plotter fit in one row under the board */
+  .under-bench { grid-template-columns: 1fr 1fr 1.6fr; }
+  .under-bench .plot-card { grid-column: auto; }
+}
+
+/* Code view: big editor, compiler output + Serial beside it */
+.pane.code { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 10px; }
+.code .editor-card { min-height: 0; }
+.code .editor .cm-editor { font-size: 14px; }
+.code .side-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.code .compile-card .console { max-height: 40vh; }
+
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 .card-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -144,8 +170,8 @@ button.hold.pressed .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok);
 .pin-card.floating { border-color: var(--warn); }
 .pin-card.floating .meta { color: var(--warn); }
 
-/* ---- right column ---- */
-.run-row { display: flex; align-items: center; gap: 8px; }
+/* ---- run row (lives in the view bar) ---- */
+.run-row { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
 .round { width: 40px; height: 40px; border-radius: 50%; padding: 0; font-size: 18px; display: grid; place-items: center; }
 .round.primary { background: var(--accent); color: #042f2e; border-color: var(--accent); }
 .run-labels { font-size: 11.5px; color: var(--muted); }

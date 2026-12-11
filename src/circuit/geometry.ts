@@ -93,7 +93,8 @@ export const BOARD = {
     return (BB_COLS - 1) * PITCH + 2 * this.pad + 2 * PITCH;
   },
   get height(): number {
-    return 14 * PITCH + 2 * this.pad;
+    // rows T+ (0) … B+ (16): the body must enclose the bottom power rails too
+    return 16 * PITCH + 2 * this.pad;
   },
 };
 

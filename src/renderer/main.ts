@@ -379,6 +379,31 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
+// ---------------------------------------------------------------- views: Board / Code
+type View = 'board' | 'code';
+const paneBoard = $('pane-board');
+const paneCode = $('pane-code');
+const tabBoard = $('view-board');
+const tabCode = $('view-code');
+let view: View = 'board';
+
+/** Show one full-size pane; the run buttons live in the view bar and work from both. */
+function setView(v: View): void {
+  view = v;
+  const board = v === 'board';
+  paneBoard.hidden = !board;
+  paneCode.hidden = board;
+  tabBoard.classList.toggle('active', board);
+  tabCode.classList.toggle('active', !board);
+  tabBoard.setAttribute('aria-selected', String(board));
+  tabCode.setAttribute('aria-selected', String(!board));
+  localStorage.setItem('mpmc.view', v);
+  if (!board) editor.focus();
+}
+tabBoard.addEventListener('click', () => setView('board'));
+tabCode.addEventListener('click', () => setView('code'));
+setView(localStorage.getItem('mpmc.view') === 'code' ? 'code' : 'board');
+
 // ---------------------------------------------------------------- pin cards + plotter
 interface Card {
   root: HTMLDivElement;
@@ -568,6 +593,7 @@ async function compile(): Promise<CompileResult | null> {
     if (!r.ok) {
       const n = r.diagnostics.filter((d) => d.severity === 'error').length;
       setStatus(t('compileFailed', { n }), 'err');
+      setView('code');
       return null;
     }
     setStatus(t('compiledIn', { s: (r.durationMs / 1000).toFixed(1) }), 'ok');
@@ -889,7 +915,7 @@ $('btn-submit-exam').addEventListener('click', () => {
 
 // dev-only handle for the CDP smoke test (scripts/smoke-cdp.mjs)
 if (import.meta.env.DEV) {
-  (window as unknown as { __mpmc: unknown }).__mpmc = { store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam };
+  (window as unknown as { __mpmc: unknown }).__mpmc = { store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam, setView, getView: () => view };
 }
 
 void window.mpmc.toolchainInfo().then((info) => {

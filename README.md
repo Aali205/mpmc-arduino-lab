@@ -32,6 +32,16 @@ The teacher solutions are **not** in this repository: only the encrypted
 `assets/solutions.enc` is. To re-encrypt your own `sketches/solutions/*.ino`
 set `MPMC_TEACHER_PASSCODE` and run `npm run encrypt:solutions`.
 
+## Layout: two full-size views
+
+The window opens maximised with two tabs under the header. **Board &
+experiments** shows the experiment list and card on one side and the workbench
+(Arduino Mega + breadboard) across the rest of the screen, with the wiring
+result, pin cards and plotter under it. **Code** shows the editor full height
+with the compiler output and Serial Monitor beside it. Verify / Upload / Stop
+sit in the tab bar and work from both tabs; a failed compile switches to the
+Code tab so the underlined error is visible. The chosen tab is remembered.
+
 ## Status: Milestone 6 — Installer, offline check, teacher guide
 
 - `npm run pack` builds `dist/MPMC Arduino Lab Setup <version>.exe`: a per-user

@@ -19,6 +19,8 @@ export const S = {
   examMode: { en: 'Exam mode', ar: 'وضع الامتحان' },
   langToggle: { en: 'عربي', ar: 'English' },
   experiments: { en: 'Experiments', ar: 'التجارب' },
+  viewBoard: { en: 'Board & experiments', ar: 'اللوحة والتجارب' },
+  viewCode: { en: 'Code', ar: 'الكود' },
   experiment: { en: 'Experiment', ar: 'التجربة' },
   parts: { en: 'Parts', ar: 'القطع' },
   pins: { en: 'Pins', ar: 'الأرجل' },

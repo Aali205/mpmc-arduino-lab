@@ -12,8 +12,8 @@ function vendorDir(): string {
 
 function createWindow(): void {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: 1600,
+    height: 950,
     minWidth: 960,
     minHeight: 600,
     show: false,
@@ -29,7 +29,11 @@ function createWindow(): void {
     },
   });
 
-  win.on('ready-to-show', () => win.show());
+  // the workbench wants the whole screen: open maximised (the user can restore it)
+  win.on('ready-to-show', () => {
+    win.maximize();
+    win.show();
+  });
 
   // Never navigate away or open external windows from inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
