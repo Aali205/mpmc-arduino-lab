@@ -44,14 +44,19 @@ $title = ''
 for ($i = 0; $i -lt 40 -and -not $title; $i++) { Start-Sleep -Milliseconds 500; $p.Refresh(); $title = $p.MainWindowTitle }
 Check "window opened ('$title')" ($title -like '*MPMC*')
 Start-Sleep -Seconds 2
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-$g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-New-Item -ItemType Directory -Force -Path '.tmp' | Out-Null
-$bmp.Save((Resolve-Path '.tmp').Path + '\installed-app.png'); $g.Dispose(); $bmp.Dispose()
+# screenshot is best-effort: it fails on a locked desktop / non-interactive session, which proves nothing about the app
+$shot = 'none (screen not capturable)'
+try {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  New-Item -ItemType Directory -Force -Path '.tmp' | Out-Null
+  $bmp.Save((Resolve-Path '.tmp').Path + '\installed-app.png'); $g.Dispose(); $bmp.Dispose()
+  $shot = '.tmp\installed-app.png'
+} catch { }
 # kill the whole process tree: killing only the main PID leaves Electron's renderer/GPU children alive
 & taskkill.exe /T /F /PID $p.Id 2>$null | Out-Null
-Write-Host ("screenshot: .tmp\installed-app.png")
+Write-Host ("screenshot: " + $shot)
 if ($ok) { Write-Host 'INSTALLED APP OK'; exit 0 } else { Write-Host 'INSTALLED APP FAILED'; exit 1 }
 
