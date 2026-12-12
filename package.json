@@ -1,7 +1,7 @@
 {
   "name": "mpmc-arduino-lab",
   "productName": "MPMC Arduino Lab",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Offline Arduino Mega 2560 lab simulator for the MPMC course",
   "main": "./out/main/index.js",
   "private": true,

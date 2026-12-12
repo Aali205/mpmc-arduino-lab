@@ -2,7 +2,7 @@
 // Chrome DevTools Protocol. Scenarios: 1 Blink on an auto-wired LED, 2 buzzer
 // with a breadboard button (1 kHz on pin 9 while held), 3 pot → PWM
 // brightness, 4 LED without resistor burns out, 5 button without pull-down
-// floats, 6 compile error underlined, 7 Solution places wiring + code / exam settings,
+// floats, 6 live checker + compile error underlined, 7 Solution places wiring + code / exam settings,
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
 // experiment (create, reference wiring, edit, reload, delete). Screenshots in .tmp/.
 //
@@ -92,20 +92,23 @@ const upload = async (predicate) => {
   return ui;
 };
 
+// Wait for the renderer to be ready (toolchain line filled in). Clearing storage before the
+// app page has loaded would hit the initial blank document (another origin) and do nothing.
+const waitReady = async () => {
+  for (let i = 0; i < 60; i++) {
+    const t = await evaluate(`location.host === 'localhost:5173' ? (document.getElementById('toolchain')?.textContent ?? '') : ''`);
+    if (t) return t;
+    await sleep(500);
+  }
+  throw new Error('renderer did not become ready');
+};
+await waitReady();
+
 // Start from a clean slate: forget saved circuits / sketches / language, reload.
-await send('Runtime.evaluate', { expression: `localStorage.clear(); 0` });
+await evaluate(`localStorage.clear(); 0`);
 await send('Page.reload');
 await sleep(2500);
-
-// Wait for the renderer to be ready (toolchain line filled in).
-for (let i = 0; i < 60; i++) {
-  const t = await evaluate(`document.getElementById('toolchain')?.textContent ?? ''`);
-  if (t) {
-    console.log('toolchain:', t);
-    break;
-  }
-  await sleep(500);
-}
+console.log('toolchain:', await waitReady());
 
 // --- Scenario 0: a fresh start shows the sketch template, and a saved sketch survives a reload
 const boot0 = await evaluate(`window.__mpmc.editor.getValue()`);
@@ -264,14 +267,44 @@ console.log('scenario 5:', chk5.msgs.trim().split('\n')[0], '| D8:', s5.pins['D8
 const ok5 = /Missing part: 10kΩ pull-down/.test(chk5.msgs) && /FLOATING/.test(s5.pins['D8']) && /floating/.test(b5.warn);
 await click('btn-stop');
 
-// --- Scenario 6: compiler error is underlined in the editor -----------------
-await selectSketch(1, `void setup() {
+// --- Scenario 6: live checker underlines a missing ; before compiling; hover explains; quick fix repairs it
+const BROKEN = `void setup() {
   pinMode(13, OUTPUT)
 }
 void loop() {
   digitalWrite(13, HIGH);
 }
-`);
+`;
+await selectSketch(1, BROKEN);
+await evaluate(`window.__mpmc.setView('code'); 0`); // the editor must be on screen for hovering
+await sleep(900); // the live checker runs ~350 ms after the last edit
+const s6live = await evaluate(`({
+  marks: document.querySelectorAll('.cm-lintRange-error').length,
+  gutter: document.querySelectorAll('.cm-lint-marker-error').length,
+  text: document.querySelector('.cm-lintRange-error')?.textContent,
+})`);
+// hover the underlined text → tooltip with the note and the fix
+await send('Page.bringToFront');
+let s6hover = { tip: '', action: false };
+for (let i = 0; i < 6 && !s6hover.action; i++) {
+  // CodeMirror shows the note ~300 ms after the pointer rests on the underline; send the move both
+  // as a real input event and as a DOM event (the window may not be the foreground window)
+  const box = await evaluate(`(() => { const r = document.querySelector('.cm-lintRange-error').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x + (i % 2), y: box.y });
+  await evaluate(`(() => { const el = document.querySelector('.cm-lintRange-error'); const r = el.getBoundingClientRect();
+    for (const dx of [0, 1]) el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2, buttons: 0 }));
+    return 0; })()`);
+  await sleep(800);
+  s6hover = await evaluate(`({ tip: document.querySelector('.cm-tooltip-lint')?.textContent ?? '', action: !!document.querySelector('.cm-diagnosticAction') })`);
+}
+await screenshot('.tmp/smoke-livelint.png');
+await evaluate(`document.querySelector('.cm-diagnosticAction')?.click(); 0`);
+await sleep(900);
+const s6fixed = await evaluate(`({ marks: document.querySelectorAll('.cm-lintRange-error').length, line2: window.__mpmc.editor.getValue().split(String.fromCharCode(10))[1] })`);
+console.log('scenario 6 live:', JSON.stringify({ ...s6live, hover: s6hover.tip.slice(0, 80), action: s6hover.action, fixed: s6fixed }));
+const ok6live = s6live.marks >= 1 && s6live.gutter >= 1 && /\)$/.test(s6live.text ?? '') && /Missing ;/.test(s6hover.tip) && /How to fix/.test(s6hover.tip) && s6hover.action && s6fixed.marks === 0 && s6fixed.line2 === '  pinMode(13, OUTPUT);';
+// the compiler still has the last word
+await selectSketch(1, BROKEN);
 await click('btn-verify');
 let s6 = null;
 for (let i = 0; i < 40; i++) {
@@ -281,7 +314,7 @@ for (let i = 0; i < 40; i++) {
 }
 console.log('scenario 6:', JSON.stringify(s6));
 await screenshot('.tmp/smoke-error.png');
-const ok6 = /Compilation failed: 1 error/.test(s6.status) && s6.marks >= 1 && s6.lines >= 6;
+const ok6 = ok6live && /Compilation failed: 1 error/.test(s6.status) && s6.marks >= 1 && s6.lines >= 6;
 
 // --- Scenario 7: Solution = reference wiring + code for everyone; teacher dialog = exam settings
 const dlgOpen = (id) => evaluate(`document.getElementById(${JSON.stringify(id)}).open`);

@@ -93,6 +93,7 @@ export const S = {
   upload: { en: 'Upload', ar: 'رفع' },
   stop: { en: 'Stop', ar: 'إيقاف' },
   newSketch: { en: 'New sketch', ar: 'كود جديد' },
+  quickFix: { en: 'Fix it', ar: 'صحّح' },
   solution: { en: 'Solution (wiring + code)', ar: 'الحل (التوصيل + الكود)' },
   solutionNote: { en: 'Places the reference wiring on the breadboard and loads the solution code.', ar: 'يضع التوصيل المرجعي على لوحة التجارب ويحمّل كود الحل.' },
   solutionPlaced: { en: 'Solution placed: reference wiring and code.', ar: 'تم وضع الحل: التوصيل المرجعي والكود.' },

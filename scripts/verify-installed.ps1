@@ -50,7 +50,8 @@ $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
 New-Item -ItemType Directory -Force -Path '.tmp' | Out-Null
 $bmp.Save((Resolve-Path '.tmp').Path + '\installed-app.png'); $g.Dispose(); $bmp.Dispose()
-Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+# kill the whole process tree: killing only the main PID leaves Electron's renderer/GPU children alive
+& taskkill.exe /T /F /PID $p.Id 2>$null | Out-Null
 Write-Host ("screenshot: .tmp\installed-app.png")
 if ($ok) { Write-Host 'INSTALLED APP OK'; exit 0 } else { Write-Host 'INSTALLED APP FAILED'; exit 1 }
 

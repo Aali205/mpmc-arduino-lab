@@ -43,6 +43,17 @@ four steps: read the circuit diagram, wire the parts on the breadboard and
 - A green ✓ in the sidebar marks an experiment whose wiring check passed and
   whose sketch ran.
 
+## 3b. The editor checks the code while typing
+
+Common mistakes are underlined in red before any compile: a misspelt or
+wrongly-capitalised name (`pinmode`, `dealy`), `ON` instead of `HIGH`, a
+missing `;`, `=` instead of `==` in a condition, a missing `)` or `}`, a wrong
+number of arguments, Arabic characters in the code. Hovering the underline
+shows the problem and the correct form in Arabic or English, and a
+**Fix it** button applies simple corrections. Amber underlines are warnings
+(for example `digitalWrite` on a pin that never got `pinMode(..., OUTPUT)`).
+The compiler still runs on Verify / Upload and is the final judge.
+
 ## 4. Solutions and the Teacher button
 
 Every built-in experiment has a full solution. The **Solution (wiring + code)**
@@ -133,6 +144,15 @@ in `sketches/solutions/` are built into it; edit one and rebuild to change it.
 - اضغط **الزر** بزر الشاشة أو بمفتاح المسافة؛ اسحب مقبض المقاومة المتغيرة؛
   استعمل منزلق *إضاءة الغرفة* في تجربة المقاومة الضوئية.
 - علامة ✓ الخضراء في القائمة الجانبية تعني أن فحص التوصيل نجح وأن الكود اشتغل.
+
+## ٣ب. المحرر يفحص الكود أثناء الكتابة
+
+الأخطاء الشائعة تُسطَّر بالأحمر قبل أي ترجمة: اسم مكتوب خطأ أو بأحرف كبيرة/صغيرة
+خاطئة (`pinmode`، `dealy`)، `ON` بدل `HIGH`، نسيان `;`، `=` بدل `==` في الشرط،
+نقص `)` أو `}`، عدد معاملات خاطئ، أحرف عربية داخل الكود. عند تمرير الفأرة فوق
+السطر الأحمر تظهر المشكلة والصيغة الصحيحة بالعربية أو الإنجليزية، وزر **صحّح**
+يطبّق التصحيحات البسيطة. التسطير الكهرماني تحذير (مثل `digitalWrite` على رجل لم
+تُضبط بـ `pinMode(..., OUTPUT)`). المترجم يعمل عند التحقق/الرفع وهو الحكم الأخير.
 
 ## ٤. الحلول وزر المدرّس
 

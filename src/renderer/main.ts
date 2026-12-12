@@ -73,7 +73,7 @@ const examTimer = $<HTMLElement>('exam-timer');
 applyI18n();
 
 // ---------------------------------------------------------------- editor
-const editor: Editor = createEditor($<HTMLDivElement>('editor'));
+const editor: Editor = createEditor($<HTMLDivElement>('editor'), { lang: () => getLang(), fixLabel: () => t('quickFix') });
 
 // ---------------------------------------------------------------- state
 /** experiments made in the app ("تجربة جديدة"), kept on this computer */
@@ -396,6 +396,7 @@ btnSolution.addEventListener('click', () => {
 });
 $('btn-lang').addEventListener('click', () => setLang(otherLang()));
 onLangChange(() => {
+  editor.relint();
   renderSidebar();
   renderCard();
   renderModeHint();

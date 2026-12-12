@@ -39,6 +39,20 @@ app. The **Solution** button places the reference wiring on the breadboard and
 loads the solution code, for everyone, except during an exam. There is no
 teacher passcode.
 
+## Live error checking in the editor
+
+While the student types, `src/lint/sketchLint.ts` checks the sketch (no
+compiler involved): misspelt or wrongly-capitalised Arduino names
+(`pinmode`, `dealy`, `Serial.printn`), `ON`/`OFF` instead of `HIGH`/`LOW`,
+missing `;`, `=` inside a condition, missing or extra `(` `)` `{` `}`,
+wrong argument counts or a missing comma in `pinMode` / `digitalWrite` /
+`delay` …, undeclared variables, Arabic characters or curly quotes in code,
+unclosed strings and comments, missing `setup()`/`loop()`. Each finding is a
+red (error) or amber (warning) wavy underline with a dot in the gutter; hovering
+shows what is wrong and how to write it, in the UI language, with a one-click
+**Fix it / صحّح** button when the fix is a simple replacement. The real
+compiler still runs on Verify / Upload and its errors are shown the same way.
+
 ## New experiment / تجربة جديدة
 
 The last row of the experiments list, **+ تجربة جديدة**, opens a form where a
