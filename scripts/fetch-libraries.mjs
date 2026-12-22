@@ -21,7 +21,7 @@ export const LIBRARIES = {
   DHT_sensor_library: 'adafruit/DHT-sensor-library@1.4.6',
   Adafruit_Unified_Sensor: 'adafruit/Adafruit_Sensor@1.1.14',
   OneWire: 'PaulStoffregen/OneWire@v2.3.8',
-  DallasTemperature: 'milesburton/Arduino-Temperature-Control-Library@4.0.4',
+  DallasTemperature: 'milesburton/Arduino-Temperature-Control-Library@v4.0.4',
   Adafruit_NeoPixel: 'adafruit/Adafruit_NeoPixel@1.12.3',
   Keypad: 'Chris--A/Keypad@3.1.1',
   IRremote: 'Arduino-IRremote/Arduino-IRremote@v4.4.1',
