@@ -295,6 +295,21 @@ export const EXPERIMENTS: readonly Experiment[] = [
     ],
     solutionFile: '18-keypad-lock.ino',
   },
+  {
+    id: 19,
+    slug: 'bluetooth-led',
+    title: { en: 'Bluetooth LED control (HC-05)', ar: 'التحكم بالليد عبر البلوتوث (HC-05)' },
+    description: { en: 'A phone sends "1" or "0" over Bluetooth; the Arduino switches the LED and answers back.', ar: 'يرسل الهاتف "1" أو "0" عبر البلوتوث؛ يشغّل الأردوينو الليد أو يطفئه ويردّ على الهاتف.' },
+    wiring: { en: 'HC-05: VCC → 5V, GND → GND, TXD → pin 10, RXD → pin 11 (SoftwareSerial). LED on pin 13 with 220 Ω. Use the phone terminal in the inspector.', ar: 'HC-05: ‏VCC ← 5V، ‏GND ← GND، ‏TXD ← الرجل 10، ‏RXD ← الرجل 11 (SoftwareSerial). الليد على الرجل 13 مع 220Ω. استعمل طرفية الهاتف في لوحة التحكم.' },
+    partsList: { en: '1 HC-05 module, 1 LED, 220 Ω', ar: 'وحدة HC-05، ليد، مقاومة 220Ω' },
+    parts: ['hc-05', 'led'],
+    pins: [
+      { pin: 10, role: 'RX from HC-05', input: true },
+      { pin: 11, role: 'TX to HC-05' },
+      { pin: 13, role: 'LED' },
+    ],
+    solutionFile: '19-bluetooth-led.ino',
+  },
 ];
 
 export function experimentById(id: number): Experiment {

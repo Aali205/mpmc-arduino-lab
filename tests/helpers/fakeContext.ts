@@ -66,6 +66,9 @@ export function fakeContext(kind: string, opts: { controls?: Record<string, numb
     uartSend: (b) => {
       ctx.uartOut.push(b);
     },
+    sendToUi: (key, values) => {
+      ctx.reports.push({ [key]: values });
+    },
     takeEvent: () => ctx.events.shift() ?? null,
     set(leg, high) {
       if (levels.get(leg) === high) return;

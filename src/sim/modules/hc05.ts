@@ -19,6 +19,7 @@ export function hc05(ctx: ModuleContext): ModuleBehaviour {
   let connected = false;
   // software RX decoder on the RXD leg
   let rxStart = -1;
+  let lastRx: boolean | null = null;
   let rxCancel: (() => void) | null = null;
   const sampleFrame = (): void => {
     // sample 8 data bits at the middle of each bit period after the start bit
@@ -70,8 +71,12 @@ export function hc05(ctx: ModuleContext): ModuleBehaviour {
       },
     },
     onLevel(leg, high, cycles) {
-      if (leg !== 'RXD' || hw || !ctx.powered()) return;
-      if (!high && rxStart < 0) {
+      if (leg !== 'RXD' || hw) return;
+      // a start bit is a real falling edge from the idle (high) line, not the first level report at power-up
+      const falling = lastRx === true && !high;
+      lastRx = high;
+      if (!ctx.powered()) return;
+      if (falling && rxStart < 0) {
         rxStart = cycles;
         sampleFrame();
       }
@@ -84,9 +89,10 @@ export function hc05(ctx: ModuleContext): ModuleBehaviour {
       ctx.drive('STATE', connected ? 'high' : 'low');
       pump();
       if (toPhone.length) {
-        ctx.report({ connected, powered: ctx.powered(), rx: toPhone });
+        ctx.sendToUi('rx', toPhone);
         toPhone = [];
-      } else ctx.report({ connected, powered: ctx.powered() });
+      }
+      ctx.report({ connected, powered: ctx.powered() });
     },
     dispose() {
       rxCancel?.();

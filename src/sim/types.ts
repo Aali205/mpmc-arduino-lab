@@ -39,6 +39,8 @@ export interface ModuleContext {
   report(data: Record<string, unknown>): void;
   /** send a byte out of the module's UART (see ModuleBehaviour.uart) */
   uartSend(byte: number): void;
+  /** queue values for the UI (e.g. bytes for the phone terminal); delivered with the next posted report and never lost between ticks */
+  sendToUi(key: string, values: number[]): void;
   /** an event the UI sent to this part (remote button, card tap …); null when none pending */
   takeEvent(): { key: string; value: number } | null;
 }

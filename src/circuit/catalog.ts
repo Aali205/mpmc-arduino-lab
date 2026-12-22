@@ -429,7 +429,7 @@ export const CATALOG: PartDef[] = [
     legs: rowLegs(['CS', 'SCK', 'MOSI', 'MISO', 'VCC', 'GND']),
     internalShorts: [],
     module: { vcc: 'VCC', gnd: 'GND' },
-    hint: m('a 2 MB FAT16 card; files are kept while the app runs', 'بطاقة FAT16 بحجم 2MB؛ الملفات تبقى أثناء عمل التطبيق'),
+    hint: m('a 4 MB FAT16 card; files are kept while the app runs', 'بطاقة FAT16 بحجم 4MB؛ الملفات تبقى أثناء عمل التطبيق'),
   },
   // ------------------------------------------------------------ communication
   {

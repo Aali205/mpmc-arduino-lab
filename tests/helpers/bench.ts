@@ -18,7 +18,11 @@ const CACHE_DIR = resolve(ROOT, '.tmp/hex-cache');
 export const CLOCK = 16_000_000;
 
 export async function compileFile(relPath: string): Promise<string> {
-  const source = readFileSync(resolve(ROOT, relPath), 'utf8');
+  return compileSource(readFileSync(resolve(ROOT, relPath), 'utf8'), relPath);
+}
+
+/** compile sketch text (cached on disk by content hash) */
+export async function compileSource(source: string, relPath = 'inline sketch'): Promise<string> {
   const key = createHash('sha256').update(FQBN).update('\0').update(source).digest('hex').slice(0, 24);
   const cached = resolve(CACHE_DIR, `${key}.hex`);
   if (existsSync(cached)) return readFileSync(cached, 'utf8');

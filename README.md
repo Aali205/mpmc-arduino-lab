@@ -66,9 +66,10 @@ teacher passcode.
 - **Inspector:** selecting a module shows its sliders and toggles
   (temperature, distance, weight, acceleration, card on the reader …) and,
   for the HC-05, the phone terminal.
-- **Experiments 11–18** use the new parts without any extra library:
+- **Experiments 11–19** use the new parts without any extra library:
   ultrasonic distance, PIR alarm, relay lamp, RGB colours, 7-segment
-  counter, 74HC595 LEDs, joystick, keypad lock.
+  counter, 74HC595 LEDs, joystick, keypad lock, Bluetooth LED control
+  (HC-05 over SoftwareSerial, with the phone terminal).
 
 ## Live error checking in the editor
 

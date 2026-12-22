@@ -201,7 +201,7 @@ export function microsd(ctx: ModuleContext): ModuleBehaviour {
   let state: 'idle' | 'cmd' | 'wtoken' | 'wblock' = 'idle';
   const cmdBuf = new Uint8Array(6);
   let n = 0;
-  let resp = new Uint8Array(0);
+  let resp: Uint8Array = new Uint8Array(0);
   let rp = 0;
   let pendingWrite = -1; // block number awaiting its data token
   const wbuf = new Uint8Array(BLOCK + 2);

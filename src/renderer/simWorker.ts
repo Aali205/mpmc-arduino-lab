@@ -168,7 +168,7 @@ function pinActivities(): PinActivity[] {
 /** bench state as the solver sees it: UI controls plus module-driven switch states (relay coils) */
 function solverBench(): BenchState {
   if (!bus) return bench;
-  const reports = bus.takeReports();
+  const reports = bus.peekReports();
   const module = { ...bench.module };
   for (const p of circuit.parts) {
     if (p.kind === 'relay-module') module[p.id] = { ...(module[p.id] ?? {}), on: reports[p.id]?.['on'] ? 1 : 0 };

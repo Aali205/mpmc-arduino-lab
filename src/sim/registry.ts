@@ -29,6 +29,11 @@ import { ds1307 } from './modules/ds1307';
 import { hx711 } from './modules/hx711';
 import { shift165 } from './modules/shift165';
 import { max7219 } from './modules/max7219';
+import { nokia5110 } from './modules/nokia5110';
+import { ili9341 } from './modules/ili9341';
+import { microsd } from './modules/microsd';
+import { irReceiver } from './modules/irReceiver';
+import { mfrc522 } from './modules/mfrc522';
 
 export const MODULES: Record<string, ModuleFactory> = {
   // passives with UI state: nothing to simulate, but the bus must own nothing for them
@@ -69,6 +74,11 @@ export const MODULES: Record<string, ModuleFactory> = {
   ssd1306: ssd1306(128, 64),
   sh1107: ssd1306(128, 128),
   'hc-05': hc05,
+  nokia5110,
+  ili9341,
+  microsd,
+  'ir-receiver': irReceiver,
+  mfrc522,
   'gate-not': gate('not'),
   'gate-and': gate('and'),
   'gate-or': gate('or'),

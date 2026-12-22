@@ -5,7 +5,7 @@
 // floats, 6 live checker + compile error underlined, 7 Solution places wiring + code / exam settings,
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
 // experiment (create, reference wiring, edit, reload, delete), 10 an HC-SR04 module
-// experiment end to end (bus, inspector slider). Screenshots in .tmp/.
+// experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial. Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
 //   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
@@ -131,7 +131,7 @@ console.log('lang:', await setLang('en'));
 // Solutions are open to everyone: the Solution button places the reference wiring and loads the code.
 
 /** number of built-in experiments in the sidebar */
-const BUILTIN = 18;
+const BUILTIN = 19;
 
 const BLINK_DEMO = `void setup() {
   pinMode(13, OUTPUT);
@@ -555,6 +555,33 @@ const checks10 = {
 console.log('scenario 10 checks:', JSON.stringify(checks10));
 const ok10 = Object.values(checks10).every(Boolean);
 
+// --- Scenario 11: Bluetooth (HC-05 over SoftwareSerial): the phone switches the LED
+await evaluate(`window.__mpmc.selectExperiment(19); 0`);
+await sleep(300);
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(300);
+await upload((ui) => ui.status.startsWith('Program loaded'));
+await sleep(800);
+await evaluate(`(() => { const id = window.__mpmc.store.circuit.parts.find(p => p.kind === 'hc-05').id; window.__mpmc.store.select({ kind: 'part', id }); return 0; })()`);
+await sleep(400);
+const s11hello = await evaluate(`document.querySelector('#inspector .phone-log')?.textContent ?? ''`);
+await evaluate(`(() => { const i = document.querySelector('#inspector .phone-row input'); i.value = '1'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 0; })()`);
+await sleep(1500);
+const s11 = await evaluate(`({ log: document.querySelector('#inspector .phone-log')?.textContent ?? '', serial: document.getElementById('serial').textContent, glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+await evaluate(`(() => { const i = document.querySelector('#inspector .phone-row input'); i.value = '0'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 0; })()`);
+await sleep(1500);
+const s11off = await evaluate(`({ serial: document.getElementById('serial').textContent, glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+await screenshot('.tmp/smoke-bluetooth.png');
+await evaluate(`document.getElementById('btn-stop').click(); 0`);
+console.log('scenario 11:', JSON.stringify({ hello: s11hello.trim().slice(0, 40), on: { glow: s11.glow, serial: s11.serial.trim().split(String.fromCharCode(10)).slice(-1) }, log: s11.log.trim().slice(-40), off: s11off }));
+const checks11 = {
+  helloFromArduino: /Hello from Arduino/.test(s11hello),
+  ledOn: s11.glow > 0.3 && /LED ON/.test(s11.serial) && /LED ON/.test(s11.log),
+  ledOff: s11off.glow < 0.1 && /LED OFF/.test(s11off.serial),
+};
+console.log('scenario 11 checks:', JSON.stringify(checks11));
+const ok11 = Object.values(checks11).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -564,8 +591,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

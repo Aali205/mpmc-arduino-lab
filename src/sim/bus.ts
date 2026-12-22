@@ -46,6 +46,8 @@ export class Bus {
   private modules = new Map<string, { part: Part; beh: ModuleBehaviour; ctx: ModuleContext }>();
   private unsub: (() => void)[] = [];
   private reports = new Map<string, Record<string, unknown>>();
+  /** per part: key → values queued by sendToUi, attached to the next takeReports() */
+  private outbox = new Map<string, Record<string, number[]>>();
   private pending = new Map<string, BusEvent[]>();
   /** pins whose level the bus owns (the solver's answer for them is ignored) */
   readonly ownedPins = new Set<number>();
@@ -139,10 +141,19 @@ export class Bus {
     for (const m of this.modules.values()) m.beh.tick?.();
   }
 
+  /** the latest module reports without draining the UI outbox */
+  peekReports(): Record<string, Record<string, unknown>> {
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [id, r] of this.reports) out[id] = r;
+    return out;
+  }
+
   /** what the UI should show for each module part (replaced wholesale each time) */
   takeReports(): Record<string, Record<string, unknown>> {
     const out: Record<string, Record<string, unknown>> = {};
     for (const [id, r] of this.reports) out[id] = r;
+    for (const [id, q] of this.outbox) out[id] = { ...(out[id] ?? {}), ...q };
+    this.outbox.clear();
     return out;
   }
 
@@ -292,6 +303,12 @@ export class Bus {
         this.reports.set(part.id, data);
       },
       uartSend: (byte) => this.uartFromModule(part.id, byte),
+      sendToUi: (key, values) => {
+        if (!values.length) return;
+        const q = this.outbox.get(part.id) ?? {};
+        q[key] = [...(q[key] ?? []), ...values];
+        this.outbox.set(part.id, q);
+      },
       takeEvent: () => {
         const list = this.pending.get(part.id);
         const ev = list?.shift();

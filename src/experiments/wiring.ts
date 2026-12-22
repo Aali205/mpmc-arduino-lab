@@ -154,6 +154,10 @@ export const EXPECTED: Record<number, ExpectedCircuit> = {
     const k = mod('kp', 'keypad', m('keypad', 'لوحة المفاتيح'), { R1: 'D2', R2: 'D3', R3: 'D4', R4: 'D5', C1: 'D6', C2: 'D7', C3: 'D8', C4: 'D9' });
     return { parts: [k.part, ...ledParts('D13')], constraints: [...k.constraints, ledChain('D13', 'r', 'led', m('LED on pin 13', 'الليد على الرجل 13'))] };
   })(),
+  19: (() => {
+    const bt = mod('bt', 'hc-05', m('HC-05 module', 'وحدة HC-05'), { VCC: '5V', GND: 'GND', TXD: 'D10', RXD: 'D11' });
+    return { parts: [bt.part, ...ledParts('D13')], constraints: [...bt.constraints, ledChain('D13', 'r', 'led', m('LED on pin 13', 'الليد على الرجل 13'))] };
+  })(),
   10: {
     parts: [
       { key: 'ldr', kind: 'ldr', label: m('LDR', 'المقاومة الضوئية') },
@@ -332,6 +336,12 @@ function build(id_: number): Circuit {
     case 18: {
       parts.push(part('keypad', 20, 'f')); // R1..R4 C1..C4 at cols 20..27
       ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'].forEach((pn, i) => wires.push(wire(hole(20 + i, 'g'), pin(pn), i < 4 ? 'orange' : 'green')));
+      add(ledBlock('D13', 40));
+      break;
+    }
+    case 19: {
+      parts.push(part('hc-05', 20, 'a')); // STATE RXD TXD GND VCC EN
+      wires.push(wire(hole(23, 'b'), rail('T-', 15), 'black'), wire(hole(24, 'b'), rail('T+', 15), 'red'), wire(hole(22, 'c'), pin('D10'), 'green'), wire(hole(21, 'c'), pin('D11'), 'yellow'));
       add(ledBlock('D13', 40));
       break;
     }
