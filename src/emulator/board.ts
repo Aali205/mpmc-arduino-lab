@@ -7,33 +7,50 @@ import {
   AVRADC,
   AVRClock,
   AVRIOPort,
+  AVRSPI,
+  AVRTWI,
   AVRTimer,
   AVRUSART,
   CPU,
   PinState,
   avrInstruction,
 } from 'avr8js';
+import type { BoardKind } from '../circuit/boards';
 import {
   ATMEGA2560,
   PORT_LETTERS,
   adcConfig,
   clockConfig,
   portConfigs,
+  spiConfig2560,
   timerConfigs,
+  twiConfig2560,
   usart0Config,
+  usart1Config,
   type PortLetter,
 } from './atmega2560';
 import { parseIntelHex } from './intelHex';
 import { pinInfo } from './pinmap.generated';
+import type { PinListener, SimBoard, SimPinInfo } from './simBoard';
+import { Uno328Board } from './board328';
 
-export type PinListener = (pin: number, state: PinState, cycles: number) => void;
+export type { PinListener } from './simBoard';
 
-export class Mega2560Board {
+/** The emulated board for a bench board kind. */
+export function createBoard(kind: BoardKind): SimBoard {
+  return kind === 'mega' ? new Mega2560Board() : new Uno328Board(kind);
+}
+
+export class Mega2560Board implements SimBoard {
+  readonly kind: BoardKind = 'mega';
   readonly cpu: CPU;
   readonly ports: Record<PortLetter, AVRIOPort>;
   readonly timers: readonly AVRTimer[];
   readonly usart0: AVRUSART;
+  readonly usart1: AVRUSART;
   readonly adc: AVRADC;
+  readonly twi: AVRTWI;
+  readonly spi: AVRSPI;
   readonly clock: AVRClock;
   readonly clockHz = ATMEGA2560.clockHz;
 
@@ -60,7 +77,10 @@ export class Mega2560Board {
 
     this.timers = timerConfigs.map((cfg) => new AVRTimer(this.cpu, cfg));
     this.usart0 = new AVRUSART(this.cpu, usart0Config, ATMEGA2560.clockHz);
+    this.usart1 = new AVRUSART(this.cpu, usart1Config, ATMEGA2560.clockHz);
     this.adc = new AVRADC(this.cpu, adcConfig);
+    this.twi = new AVRTWI(this.cpu, twiConfig2560, ATMEGA2560.clockHz);
+    this.spi = new AVRSPI(this.cpu, spiConfig2560, ATMEGA2560.clockHz);
     this.clock = new AVRClock(this.cpu, ATMEGA2560.clockHz, clockConfig);
 
     // Fan port-level changes out to per-pin listeners. avr8js calls the port
@@ -105,6 +125,10 @@ export class Mega2560Board {
   /** Simulated time in microseconds since reset. */
   get timeMicros(): number {
     return (this.cpu.cycles / this.clockHz) * 1e6;
+  }
+
+  pinInfo(pin: number): SimPinInfo {
+    return pinInfo(pin);
   }
 
   /** Current state of an Arduino digital pin (0..69). */

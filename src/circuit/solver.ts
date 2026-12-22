@@ -7,9 +7,11 @@
  *   - gross faults (5V shorted to GND, an output pin shorted).
  * No SPICE, no capacitors, no timing.
  */
+import { pinNameOf } from './boards';
 import { pinNodeId } from './geometry';
 import { Netlist } from './netlist';
 import { ldrOhms, POT_OHMS, type BenchState, type Circuit, type LedColor, type Part } from './parts';
+import { ledElements, linkExtraParts, stampExtraParts } from './passives';
 
 export type PinMode = 'output' | 'input' | 'pullup';
 
@@ -48,7 +50,7 @@ const G_LEAK = 1e-9;
 const LED_BURN_AMPS = 0.04;
 const PIN_OVERCURRENT_AMPS = 0.06;
 
-const LED_VF: Record<LedColor, number> = { red: 1.9, yellow: 2.0, green: 2.2, blue: 3.0 };
+const LED_VF: Record<LedColor, number> = { red: 1.9, yellow: 2.0, green: 2.2, blue: 3.0, white: 3.0, orange: 2.0 };
 
 export function ledForwardVoltage(color: LedColor | undefined): number {
   return LED_VF[color ?? 'red'];
@@ -89,7 +91,7 @@ function solveLinear(A: Float64Array, b: Float64Array, n: number): Float64Array 
   return x;
 }
 
-interface Stamp {
+export interface Stamp {
   /** conductance between two nets (ground = -1) */
   g(a: number, b: number, G: number): void;
   /** current source injecting `I` amps into net a (from ground) */
@@ -140,10 +142,7 @@ export function solve(netlist: Netlist, circuit: Circuit, bench: BenchState, dri
     st.g(n5, gnd, 1 / R_SOURCE);
     st.inject(n5, 5 / R_SOURCE);
   }
-  const pinNet = (pin: number): number => {
-    const name = pin >= 54 ? `A${pin - 54}` : `D${pin}`;
-    return netlist.netOf(pinNodeId(name));
-  };
+  const pinNet = (pin: number): number => netlist.netOf(pinNodeId(pinNameOf(pin, netlist.board), netlist.board));
   const drivesOnBoard = drives.filter((d) => pinNet(d.pin) >= 0);
   for (const d of drivesOnBoard) {
     const net = pinNet(d.pin);
@@ -178,12 +177,15 @@ export function solve(netlist: Netlist, circuit: Circuit, bench: BenchState, dri
         break;
       case 'led':
         break; // handled iteratively below
+      default:
+        stampExtraParts(p, legNet, bench, st);
     }
   }
 
   // --- LEDs: piecewise linear iteration -----------------------------------
-  const leds = circuit.parts.filter((p) => p.kind === 'led' && !p.burned);
-  const conducting = new Map<string, boolean>(leds.map((l) => [l.id, true]));
+  // every diode on the board: plain LEDs plus the elements of RGB LEDs, bar graphs and 7-segment displays
+  const diodes = diodesOf(circuit);
+  const conducting = new Map<string, boolean>(diodes.map((d) => [d.key, true]));
   let voltages: Float64Array = new Float64Array(n);
   const vOf = (net: number): number => (net === gnd || net < 0 ? 0 : (voltages[idx[net] ?? -1] ?? 0));
 
@@ -191,25 +193,25 @@ export function solve(netlist: Netlist, circuit: Circuit, bench: BenchState, dri
     const A2 = new Float64Array(A);
     const b2 = new Float64Array(b);
     const st2 = stamper(A2, b2, n, idx, gnd);
-    for (const l of leds) {
-      if (!conducting.get(l.id)) continue;
-      const an = legNet(l, 'anode');
-      const ca = legNet(l, 'cathode');
+    for (const d of diodes) {
+      if (!conducting.get(d.key)) continue;
+      const an = legNet(d.part, d.anode);
+      const ca = legNet(d.part, d.cathode);
       const G = 1 / R_LED;
       st2.g(an, ca, G);
-      st2.inject(an, G * ledForwardVoltage(l.params.color));
-      st2.inject(ca, -G * ledForwardVoltage(l.params.color));
+      st2.inject(an, G * d.vf);
+      st2.inject(ca, -G * d.vf);
     }
     voltages = solveLinear(A2, b2, n);
     let changed = false;
-    for (const l of leds) {
-      const v = vOf(legNet(l, 'anode')) - vOf(legNet(l, 'cathode'));
-      const on = conducting.get(l.id)!;
-      if (on && v < ledForwardVoltage(l.params.color) - 1e-6) {
-        conducting.set(l.id, false);
+    for (const d of diodes) {
+      const v = vOf(legNet(d.part, d.anode)) - vOf(legNet(d.part, d.cathode));
+      const on = conducting.get(d.key)!;
+      if (on && v < d.vf - 1e-6) {
+        conducting.set(d.key, false);
         changed = true;
-      } else if (!on && v > ledForwardVoltage(l.params.color) + 1e-6) {
-        conducting.set(l.id, true);
+      } else if (!on && v > d.vf + 1e-6) {
+        conducting.set(d.key, true);
         changed = true;
       }
     }
@@ -224,18 +226,17 @@ export function solve(netlist: Netlist, circuit: Circuit, bench: BenchState, dri
     inputs: new Map(),
     warnings: [],
   };
-  for (const p of circuit.parts) {
-    if (p.kind === 'led') {
-      let I = 0;
-      if (!p.burned && conducting.get(p.id)) {
-        const v = vOf(legNet(p, 'anode')) - vOf(legNet(p, 'cathode'));
-        I = Math.max(0, (v - ledForwardVoltage(p.params.color)) / R_LED);
-      }
-      result.ledCurrent.set(p.id, I);
-      if (I > LED_BURN_AMPS) result.warnings.push({ kind: 'led-overcurrent', partId: p.id, milliamps: I * 1000 });
-    } else if (p.kind === 'buzzer') {
-      result.buzzerVolts.set(p.id, vOf(legNet(p, '+')) - vOf(legNet(p, '-')));
+  for (const d of diodes) {
+    let I = 0;
+    if (conducting.get(d.key)) {
+      const v = vOf(legNet(d.part, d.anode)) - vOf(legNet(d.part, d.cathode));
+      I = Math.max(0, (v - d.vf) / R_LED);
     }
+    result.ledCurrent.set(d.key, I);
+    if (I > LED_BURN_AMPS && d.part.kind === 'led') result.warnings.push({ kind: 'led-overcurrent', partId: d.part.id, milliamps: I * 1000 });
+  }
+  for (const p of circuit.parts) {
+    if (p.kind === 'buzzer') result.buzzerVolts.set(p.id, vOf(legNet(p, '+')) - vOf(legNet(p, '-')));
   }
   if (n5 >= 0 && (5 - vOf(n5)) / R_SOURCE > 1) result.warnings.push({ kind: 'short-5v-gnd' });
   for (const d of drivesOnBoard) {
@@ -254,6 +255,27 @@ export function solve(netlist: Netlist, circuit: Circuit, bench: BenchState, dri
     result.inputs.set(d.pin, { volts: vOf(net), floating });
   }
   return result;
+}
+
+interface Diode {
+  /** report key: the part id for a plain LED, "<partId>/<element>" inside a package */
+  key: string;
+  part: Part;
+  anode: string;
+  cathode: string;
+  vf: number;
+}
+
+function diodesOf(circuit: Circuit): Diode[] {
+  const out: Diode[] = [];
+  for (const p of circuit.parts) {
+    if (p.kind === 'led') {
+      if (!p.burned) out.push({ key: p.id, part: p, anode: 'anode', cathode: 'cathode', vf: ledForwardVoltage(p.params.color) });
+    } else {
+      for (const e of ledElements(p)) out.push({ key: `${p.id}/${e.id}`, part: p, anode: e.anode, cathode: e.cathode, vf: ledForwardVoltage(e.color) });
+    }
+  }
+  return out;
 }
 
 /** Is there a resistive path (parts, pressed buttons) from `start` to any source net? */
@@ -289,9 +311,16 @@ function reachesSource(
       case 'led':
         if (!p.burned) link(l('anode'), l('cathode'));
         break;
+      case 'rgb-led':
+      case 'led-bar':
+      case '7seg':
+        for (const e of ledElements(p)) link(l(e.anode), l(e.cathode));
+        break;
       case 'button':
         if (pressed.has(p.id)) link(l('1a'), l('2a'));
         break;
+      default:
+        linkExtraParts(p, l, bench, link);
     }
   }
   const seen = new Set<number>([start]);
@@ -370,19 +399,20 @@ export function evaluateBench(
     return r;
   };
 
-  for (const p of circuit.parts) {
-    if (p.kind === 'led') {
-      const I = base.ledCurrent.get(p.id) ?? 0;
-      if (I > LED_BURN_AMPS) burnedNow.push(p.id);
-      let brightness = Math.min(1, I / FULL_BRIGHT_AMPS);
-      if (brightness > 0) {
-        for (const pwm of pwmPins) {
-          const Ilow = solveWithLow(pwm.pin).ledCurrent.get(p.id) ?? 0;
-          if (Ilow < 0.2 * I) brightness *= pwm.duty;
-        }
+  for (const [key, I] of base.ledCurrent) {
+    const plain = !key.includes('/');
+    if (plain && I > LED_BURN_AMPS) burnedNow.push(key);
+    let brightness = Math.min(1, I / FULL_BRIGHT_AMPS);
+    if (brightness > 0) {
+      for (const pwm of pwmPins) {
+        const Ilow = solveWithLow(pwm.pin).ledCurrent.get(key) ?? 0;
+        if (Ilow < 0.2 * I) brightness *= pwm.duty;
       }
-      ledBrightness.set(p.id, p.burned ? 0 : brightness);
-    } else if (p.kind === 'buzzer') {
+    }
+    ledBrightness.set(key, brightness);
+  }
+  for (const p of circuit.parts) {
+    if (p.kind === 'buzzer') {
       const v = base.buzzerVolts.get(p.id) ?? 0;
       let hz = 0;
       if (v > 2) {

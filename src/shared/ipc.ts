@@ -80,7 +80,7 @@ export interface ExamResultSummary {
 
 /** The typed bridge exposed on window.mpmc by the preload script. */
 export interface MpmcBridge {
-  compile(source: string): Promise<CompileResult>;
+  compile(source: string, fqbn?: string): Promise<CompileResult>;
   toolchainInfo(): Promise<ToolchainInfo>;
   examGetConfig(): Promise<ExamConfig>;
   examSetConfig(config: ExamConfig): Promise<void>;

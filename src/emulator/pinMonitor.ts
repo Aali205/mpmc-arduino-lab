@@ -4,7 +4,7 @@
  * the intervals between edges. Used by the headless tests and by the UI worker.
  */
 import { PinState } from 'avr8js';
-import type { Mega2560Board } from './board';
+import type { SimBoard } from './simBoard';
 
 export interface Edge {
   /** simulated time in microseconds */
@@ -32,7 +32,7 @@ export class PinMonitor {
   private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
-    private readonly board: Mega2560Board,
+    private readonly board: SimBoard,
     pins: readonly number[],
   ) {
     for (const pin of pins) {

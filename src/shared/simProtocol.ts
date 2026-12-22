@@ -11,7 +11,9 @@ export type ToWorker =
   /** the student's circuit changed (parts / wires) */
   | { type: 'setCircuit'; circuit: Circuit }
   /** live bench inputs changed (button held, pot turned, room light) */
-  | { type: 'setBench'; bench: BenchState };
+  | { type: 'setBench'; bench: BenchState }
+  /** a one-shot UI event for a module (remote button, phone terminal byte) */
+  | { type: 'event'; partId: string; key: string; value: number };
 
 export interface BenchReport {
   /** LED id → brightness 0..1 */
@@ -23,6 +25,8 @@ export interface BenchReport {
   warnings: Warning[];
   /** LED ids that exceeded the safe current in this evaluation */
   burnedNow: string[];
+  /** module parts whose power legs are not on 5V/GND */
+  unpowered: string[];
 }
 
 export type FromWorker =
@@ -34,6 +38,8 @@ export type FromWorker =
       pins: PinSummary[];
     }
   | { type: 'bench'; report: BenchReport }
+  /** what each module part shows (LCD text, servo angle …) */
+  | { type: 'modules'; reports: Record<string, Record<string, unknown>> }
   | { type: 'serial'; text: string }
   | {
       type: 'stats';

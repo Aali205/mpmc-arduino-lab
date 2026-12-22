@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { IPC, type MpmcBridge } from '../shared/ipc';
 
 const bridge: MpmcBridge = {
-  compile: (source) => ipcRenderer.invoke(IPC.compile, source),
+  compile: (source, fqbn) => ipcRenderer.invoke(IPC.compile, source, fqbn),
   toolchainInfo: () => ipcRenderer.invoke(IPC.toolchainInfo),
   examGetConfig: () => ipcRenderer.invoke(IPC.examGetConfig),
   examSetConfig: (c) => ipcRenderer.invoke(IPC.examSetConfig, c),

@@ -4,15 +4,16 @@
  * attach to nodes. The power rails are tied to the Arduino 5V/GND by the
  * bench itself (fixed wires drawn on the canvas).
  */
+import { DEFAULT_BOARD, type BoardKind } from './boards';
 import { arduinoPinNumber, nodeIdOf, pinNodeId } from './geometry';
 import { legEndpoints, PART_DEFS, type Circuit, type Part } from './parts';
 
 /** rails are wired to the board by the bench */
 export const RAIL_POWER: [string, string][] = [
-  ['rail:T+', pinNodeId('5V')],
-  ['rail:B+', pinNodeId('5V')],
-  ['rail:T-', pinNodeId('GND')],
-  ['rail:B-', pinNodeId('GND')],
+  ['rail:T+', 'pin:5V'],
+  ['rail:B+', 'pin:5V'],
+  ['rail:T-', 'pin:GND'],
+  ['rail:B-', 'pin:GND'],
 ];
 
 export interface LegRef {
@@ -34,19 +35,23 @@ export class Netlist {
   private netOfNode = new Map<string, number>();
   private legNet = new Map<string, number>();
 
+  readonly board: BoardKind;
+
   constructor(readonly circuit: Circuit) {
+    this.board = circuit.board ?? DEFAULT_BOARD;
+    const board = this.board;
     for (const [a, b] of RAIL_POWER) this.union(a, b);
-    for (const w of circuit.wires) this.union(nodeIdOf(w.from), nodeIdOf(w.to));
+    for (const w of circuit.wires) this.union(nodeIdOf(w.from, board), nodeIdOf(w.to, board));
     for (const p of circuit.parts) {
       const legs = legEndpoints(p);
       const nodeOfLeg = new Map<string, string>();
       for (const l of legs) {
         if (!l.endpoint) continue;
-        const n = nodeIdOf(l.endpoint);
+        const n = nodeIdOf(l.endpoint, board);
         this.find(n);
         nodeOfLeg.set(l.name, n);
       }
-      for (const [x, y] of PART_DEFS[p.kind].internalShorts) {
+      for (const [x, y] of PART_DEFS[p.kind]?.internalShorts ?? []) {
         const nx = nodeOfLeg.get(x);
         const ny = nodeOfLeg.get(y);
         if (nx && ny) this.union(nx, ny);
@@ -69,7 +74,7 @@ export class Netlist {
     for (const p of circuit.parts) {
       for (const l of legEndpoints(p)) {
         if (!l.endpoint) continue;
-        const id = this.netOfNode.get(nodeIdOf(l.endpoint))!;
+        const id = this.netOfNode.get(nodeIdOf(l.endpoint, board))!;
         this.nets[id]!.legs.push({ part: p, leg: l.name });
         this.legNet.set(`${p.id}/${l.name}`, id);
       }
@@ -103,7 +108,7 @@ export class Netlist {
   }
 
   netOfPin(pinName: string): number {
-    return this.netOf(pinNodeId(pinName));
+    return this.netOf(pinNodeId(pinName, this.board));
   }
 
   netOfLeg(partId: string, leg: string): number {
@@ -128,7 +133,7 @@ export class Netlist {
   arduinoPinsOn(netId: number): number[] {
     if (netId < 0) return [];
     return this.net(netId)
-      .pins.map(arduinoPinNumber)
+      .pins.map((p) => arduinoPinNumber(p, this.board))
       .filter((n): n is number => n !== null);
   }
 }

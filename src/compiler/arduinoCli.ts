@@ -63,6 +63,8 @@ function mapSeverity(s: string | undefined): CompileDiagnostic['severity'] {
 
 export interface CompileOptions {
   vendorDir?: string;
+  /** arduino-cli board (default: the Mega 2560) */
+  fqbn?: string;
   /** Hard limit for one compile. The first compile after install warms caches and can take ~20 s on slow PCs. */
   timeoutMs?: number;
 }
@@ -93,7 +95,7 @@ export async function compileSketch(source: string, opts: CompileOptions = {}): 
 
     const { stdout, stderr } = await runCli(
       p,
-      ['compile', '--fqbn', FQBN, '--format', 'json', '--no-color', '--output-dir', outDir, sketchDir],
+      ['compile', '--fqbn', opts.fqbn ?? FQBN, '--format', 'json', '--no-color', '--output-dir', outDir, sketchDir],
       opts.timeoutMs ?? 120_000,
     );
 

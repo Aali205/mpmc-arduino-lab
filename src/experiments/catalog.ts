@@ -3,7 +3,7 @@
  * Solution sketches live in sketches/solutions/ for now (plain text until
  * Milestone 5 encrypts them). Titles follow the user's prototype.
  */
-export type PartKind = 'led' | 'button' | 'pot' | 'buzzer' | 'ldr';
+export type PartKind = string;
 
 export interface ExperimentPin {
   pin: number;

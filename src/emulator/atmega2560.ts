@@ -28,6 +28,7 @@ import {
   type AVRPortConfig,
   type AVRTimerConfig,
 } from 'avr8js';
+import type { SPIConfig, TWIConfig } from 'avr8js';
 import type { USARTConfig } from 'avr8js/dist/esm/peripherals/usart';
 
 export const ATMEGA2560 = {
@@ -429,6 +430,25 @@ export const usart0Config: USARTConfig = {
   UBRRH: 0xc5,
   UDR: 0xc6,
 };
+
+/** USART1 (Arduino "Serial1", pins D19 RX / D18 TX) */
+export const usart1Config: USARTConfig = {
+  rxCompleteInterrupt: VECTORS.USART1_RX,
+  dataRegisterEmptyInterrupt: VECTORS.USART1_UDRE,
+  txCompleteInterrupt: VECTORS.USART1_TX,
+  UCSRA: 0xc8,
+  UCSRB: 0xc9,
+  UCSRC: 0xca,
+  UBRRL: 0xcc,
+  UBRRH: 0xcd,
+  UDR: 0xce,
+};
+
+/** TWI (Wire: D20 SDA / D21 SCL): same registers as the 328P, Mega vector */
+export const twiConfig2560: TWIConfig = { twiInterrupt: VECTORS.TWI, TWBR: 0xb8, TWSR: 0xb9, TWAR: 0xba, TWDR: 0xbb, TWCR: 0xbc, TWAMR: 0xbd };
+
+/** SPI (D52 SCK / D51 MOSI / D50 MISO / D53 SS) */
+export const spiConfig2560: SPIConfig = { spiInterrupt: VECTORS.SPI_STC, SPCR: 0x4c, SPSR: 0x4d, SPDR: 0x4e };
 
 // ---------------------------------------------------------------------------
 // ADC: 16 single-ended channels. ADC0..7 are selected with MUX4:0 = 0..7,

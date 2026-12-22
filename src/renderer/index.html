@@ -25,8 +25,10 @@
       <div class="top-actions">
         <label class="select-label">
           <span data-i18n="board"></span>
-          <select id="board-select" title="Only the Arduino Mega 2560 is supported">
+          <select id="board-select">
             <option value="mega">Arduino Mega 2560</option>
+            <option value="uno">Arduino Uno</option>
+            <option value="nano">Arduino Nano</option>
           </select>
         </label>
         <label class="check-label"><input id="sound" type="checkbox" checked /> <span data-i18n="sound"></span></label>
@@ -101,31 +103,16 @@
               <span data-i18n="bench"></span>
               <span id="run-badge" class="badge" data-i18n="notRunning"></span>
             </div>
+            <div class="picker" id="picker"></div>
             <div class="bin" id="bin">
-              <div class="bin-group">
-                <button class="bin-item" data-kind="resistor" data-i18n="binResistor"></button>
-                <select id="res-value" title="Resistor value">
-                  <option value="220">220 Ω</option>
-                  <option value="330">330 Ω</option>
-                  <option value="1000">1 kΩ</option>
-                  <option value="10000">10 kΩ</option>
-                </select>
-              </div>
-              <div class="bin-group">
-                <button class="bin-item" data-kind="led" data-i18n="binLed"></button>
-                <select id="led-color" title="LED colour">
-                  <option value="red">red</option>
-                  <option value="green">green</option>
-                  <option value="yellow">yellow</option>
-                  <option value="blue">blue</option>
-                </select>
-              </div>
-              <button class="bin-item" data-kind="button" data-i18n="binButton"></button>
-              <button class="bin-item" data-kind="pot" data-i18n="binPot"></button>
-              <button class="bin-item" data-kind="buzzer" data-i18n="binBuzzer"></button>
-              <button class="bin-item" data-kind="ldr" data-i18n="binLdr"></button>
               <div class="bin-group swatches" id="swatches" title="Wire colour"></div>
               <div class="bin-group grow"></div>
+              <button id="btn-zoom-out" class="small" title="Zoom out (−)">−</button>
+              <span id="zoom-level" class="zoom-level">100%</span>
+              <button id="btn-zoom-in" class="small" title="Zoom in (+)">+</button>
+              <button id="btn-zoom-fit" class="small" data-i18n="zoomFit"></button>
+              <button id="btn-zoom-board" class="small" data-i18n="zoomBoard"></button>
+              <span class="bin-sep"></span>
               <button id="btn-undo" class="small" data-i18n="undo"></button>
               <button id="btn-redo" class="small" data-i18n="redo"></button>
               <button id="btn-rotate" class="small" data-i18n="rotate"></button>
@@ -146,6 +133,7 @@
             <div id="mode-hint" class="hint"></div>
             <div id="bench-warn" class="warn-strip" hidden></div>
           </div>
+          <div id="inspector" class="card inspector" hidden></div>
           <div class="under-bench">
             <div class="card">
               <div class="card-head"><span data-i18n="wiring"></span></div>

@@ -1,18 +1,18 @@
 /**
- * SVG drawing for the workbench: the Mega header, the breadboard, parts,
+ * SVG drawing for the workbench: the Arduino board, the breadboard, parts,
  * wires and the placement ghost. Everything is positioned through
  * circuit/geometry so what is drawn is exactly what is connected.
  */
+import { boardDef, canonicalPinName, type BoardKind } from '../../circuit/boards';
 import {
   BB_COLS,
   BB_ROWS,
   BOARD,
-  DRAWN_PINS,
-  MEGA,
   PITCH,
   RAILS,
   RAIL_HOLES,
-  canonicalPinName,
+  boardRect,
+  drawnPins,
   endpointKey,
   endpointXY,
   holeXY,
@@ -22,7 +22,8 @@ import {
   type Endpoint,
   type RailId,
 } from '../../circuit/geometry';
-import { legEndpoints, resistorLabel, type LedColor, type Part, type Wire, type WireColor } from '../../circuit/parts';
+import { legEndpoints, partDef, resistorLabel, type LedColor, type Part, type Wire, type WireColor } from '../../circuit/parts';
+import { drawModule, moduleTitle, updateModule } from './parts/modules';
 
 export const NS = 'http://www.w3.org/2000/svg';
 
@@ -46,7 +47,7 @@ export const WIRE_CSS: Record<WireColor, string> = {
   white: '#e9e9e9',
 };
 
-const LED_CSS: Record<LedColor, string> = { red: '#ff3b3b', green: '#35e05a', yellow: '#ffd23b', blue: '#3b8bff' };
+export const LED_CSS: Record<LedColor, string> = { red: '#ff3b3b', green: '#35e05a', yellow: '#ffd23b', blue: '#3b8bff', white: '#f4f4f4', orange: '#ff9a2e' };
 
 /** parse the data-ep attribute written by renderStatic */
 export function endpointFromKey(key: string): Endpoint | null {
@@ -60,33 +61,52 @@ export function endpointFromKey(key: string): Endpoint | null {
 }
 
 // ---------------------------------------------------------------- static
-export function renderStatic(layer: SVGGElement): void {
+export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   layer.replaceChildren();
-  // --- Arduino Mega
-  const mega = el('g', { class: 'mega' });
-  mega.append(el('rect', { x: MEGA.x, y: MEGA.y, width: MEGA.width, height: MEGA.height, rx: 8, class: 'mega-body' }));
-  mega.append(el('rect', { x: MEGA.x - 10, y: MEGA.y + 30, width: 34, height: 40, class: 'mega-usb' }));
-  mega.append(el('rect', { x: MEGA.x - 10, y: MEGA.y + MEGA.height - 70, width: 34, height: 40, class: 'mega-jack' }));
-  mega.append(el('rect', { x: MEGA.x + 120, y: MEGA.y + 90, width: 120, height: 56, rx: 3, class: 'mega-chip' }));
-  mega.append(el('text', { x: MEGA.x + 180, y: MEGA.y + 122, class: 'mega-chip-label' }, 'ATmega2560'));
-  mega.append(el('text', { x: MEGA.x + 60, y: MEGA.y + 130, class: 'mega-brand' }, 'MEGA 2560'));
+  const b = boardDef(board);
+  const R = boardRect(board);
+  // --- Arduino board
+  const mega = el('g', { class: `mega board-${board}` });
+  mega.append(el('rect', { x: R.x, y: R.y, width: R.width, height: R.height, rx: 8, class: 'mega-body' }));
+  if (board !== 'nano') {
+    mega.append(el('rect', { x: R.x - 10, y: R.y + 30, width: 34, height: 40, class: 'mega-usb' }));
+    mega.append(el('rect', { x: R.x - 10, y: R.y + R.height - 70, width: 34, height: 40, class: 'mega-jack' }));
+  } else {
+    mega.append(el('rect', { x: R.x - 8, y: R.y + R.height / 2 - 14, width: 26, height: 28, class: 'mega-usb' }));
+  }
+  const chipW = board === 'mega' ? 120 : board === 'uno' ? 90 : 46;
+  const chipH = board === 'nano' ? 30 : 56;
+  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : 100);
+  const chipY = R.y + R.height / 2 - chipH / 2 + (board === 'nano' ? 0 : 4);
+  mega.append(el('rect', { x: chipX, y: chipY, width: chipW, height: chipH, rx: 3, class: 'mega-chip' }));
+  mega.append(el('text', { x: chipX + chipW / 2, y: chipY + chipH / 2 + 4, class: 'mega-chip-label' }, b.chip));
+  mega.append(el('text', { x: R.x + (board === 'nano' ? 28 : 60), y: chipY + chipH / 2 + 4 + (board === 'nano' ? 0 : 36), class: 'mega-brand' }, b.label));
   // on-board LED L (pin 13) and ON LED
-  mega.append(el('circle', { cx: MEGA.x + 250, cy: MEGA.y + 50, r: 3.5, class: 'mega-led13', id: 'mega-led13' }));
-  mega.append(el('text', { x: MEGA.x + 258, y: MEGA.y + 53, class: 'mega-tiny' }, 'L'));
-  mega.append(el('circle', { cx: MEGA.x + 40, cy: MEGA.y + 100, r: 3, class: 'mega-ledon' }));
-  mega.append(el('text', { x: MEGA.x + 46, y: MEGA.y + 103, class: 'mega-tiny' }, 'ON'));
+  const ledX = board === 'nano' ? R.x + 60 : R.x + R.width - 100;
+  const ledY = board === 'nano' ? R.y + R.height / 2 - 12 : R.y + 50;
+  mega.append(el('circle', { cx: ledX, cy: ledY, r: 3.5, class: 'mega-led13', id: 'mega-led13' }));
+  mega.append(el('text', { x: ledX + 8, y: ledY + 3, class: 'mega-tiny' }, 'L'));
+  mega.append(el('circle', { cx: ledX, cy: ledY + 14, r: 3, class: 'mega-ledon' }));
+  mega.append(el('text', { x: ledX + 8, y: ledY + 17, class: 'mega-tiny' }, 'ON'));
   // header strips
-  const top = pinXY('D13');
-  const bottom = pinXY('A0');
-  mega.append(el('rect', { x: MEGA.x + 20, y: top.y - 8, width: MEGA.width - 30, height: 16, class: 'mega-header' }));
-  mega.append(el('rect', { x: MEGA.x + 60, y: bottom.y - 8, width: MEGA.width - 70, height: 16, class: 'mega-header' }));
-  for (const name of DRAWN_PINS) {
-    const { x, y } = pinXY(name);
-    const label = canonicalPinName(name).replace(/^D/, '');
-    const isTop = y < MEGA.y + MEGA.height / 2;
+  const topPins = b.top.flatMap((g) => g.pins);
+  const botPins = b.bottom.flatMap((g) => g.pins);
+  const strip = (names: string[], y: number): void => {
+    const xs = names.map((n, i) => pinXY(gndAlias(names, i), board).x);
+    const x0 = Math.min(...xs) - 8;
+    const x1 = Math.max(...xs) + 8;
+    mega.append(el('rect', { x: x0, y: y - 8, width: x1 - x0, height: 16, class: 'mega-header' }));
+  };
+  strip(topPins, R.y + 14);
+  strip(botPins, R.y + R.height - 14);
+  for (const name of drawnPins(board)) {
+    const { x, y } = pinXY(name, board);
+    const canon = canonicalPinName(name, board);
+    const label = /^GND\d$/.test(name) ? 'GND' : name.replace(/^D/, '');
+    const isTop = y < R.y + R.height / 2;
     const g = el('g', { class: 'hdr-pin', 'data-ep': `p:${name}` });
     g.append(el('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: 'hdr-hole' }));
-    g.append(el('title', {}, name === 'GND1' || name === 'GND2' ? 'GND' : canonicalPinName(name)));
+    g.append(el('title', {}, /^GND\d$/.test(name) ? 'GND' : name === canon ? name : `${name} (${canon})`));
     const t = el('text', { class: 'hdr-label', transform: `translate(${x + 2.5} ${isTop ? y + 12 : y - 12}) rotate(${isTop ? 90 : -90})` }, label);
     if (label === '13') t.classList.add('hdr-13');
     g.append(t);
@@ -134,13 +154,21 @@ export function renderStatic(layer: SVGGElement): void {
     bb.append(el('text', { x: r.x + 12, y: r.y + 3, class: 'bb-row' }, row));
   }
   layer.append(bb);
-  // rails are powered by the bench: short fixed wires from the Mega 5V/GND
+  // rails are powered by the bench: short fixed wires from the board 5V/GND
   const pw = el('g', { class: 'rail-power' });
-  pw.append(railPowerWire(pinXY('5V'), railXY('B+', 0), WIRE_CSS.red));
-  pw.append(railPowerWire(pinXY('GND1'), railXY('B-', 0), WIRE_CSS.black));
-  pw.append(railPowerWire(pinXY('GND'), railXY('T-', 0), WIRE_CSS.black));
-  pw.append(railPowerWire(pinXY('5V'), railXY('T+', 0), WIRE_CSS.red));
+  const gndA = drawnPins(board).includes('GND1') ? 'GND1' : 'GND';
+  pw.append(railPowerWire(pinXY('5V', board), railXY('B+', 0), WIRE_CSS.red));
+  pw.append(railPowerWire(pinXY(gndA, board), railXY('B-', 0), WIRE_CSS.black));
+  pw.append(railPowerWire(pinXY('GND', board), railXY('T-', 0), WIRE_CSS.black));
+  pw.append(railPowerWire(pinXY('5V', board), railXY('T+', 0), WIRE_CSS.red));
   layer.append(pw);
+}
+
+/** the n-th GND in a header list is drawn as GND, GND1, GND2 … */
+function gndAlias(names: string[], i: number): string {
+  if (names[i] !== 'GND') return names[i]!;
+  const k = names.slice(0, i).filter((n) => n === 'GND').length;
+  return k === 0 ? 'GND' : `GND${k}`;
 }
 
 function railPowerWire(a: { x: number; y: number }, b: { x: number; y: number }, color: string): SVGPathElement {
@@ -162,9 +190,9 @@ export function wirePath(a: { x: number; y: number }, b: { x: number; y: number 
   return `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
 }
 
-export function renderWire(w: Wire, selected: boolean): SVGGElement {
-  const a = endpointXY(w.from);
-  const b = endpointXY(w.to);
+export function renderWire(w: Wire, selected: boolean, board: BoardKind): SVGGElement {
+  const a = endpointXY(w.from, board);
+  const b = endpointXY(w.to, board);
   const d = wirePath(a, b);
   const g = el('g', { class: selected ? 'wire-g selected' : 'wire-g', 'data-wire': w.id });
   g.append(el('path', { d, class: 'wire-hit' }));
@@ -175,8 +203,8 @@ export function renderWire(w: Wire, selected: boolean): SVGGElement {
   return g;
 }
 
-export function renderGhostWire(from: Endpoint, to: { x: number; y: number }, color: WireColor): SVGPathElement {
-  return el('path', { d: wirePath(endpointXY(from), to), class: 'wire ghost', stroke: WIRE_CSS[color] });
+export function renderGhostWire(from: Endpoint, to: { x: number; y: number }, color: WireColor, board: BoardKind): SVGPathElement {
+  return el('path', { d: wirePath(endpointXY(from, board), to), class: 'wire ghost', stroke: WIRE_CSS[color] });
 }
 
 // ---------------------------------------------------------------- parts
@@ -185,15 +213,23 @@ export interface PartVisual {
   pressed: boolean;
   /** pot wiper 0..1 */
   potPos: number;
-  /** LED brightness 0..1 */
+  /** LED brightness 0..1 (plain LED) */
   brightness: number;
   /** flagged by the wiring check */
   issue: boolean;
   /** draw as a placement ghost (valid / invalid) */
   ghost?: 'ok' | 'bad';
+  /** keys of this part held down ("<partId>:<key>" → key) */
+  keys: Set<string>;
+  /** module controls */
+  controls: Record<string, number>;
+  /** last module report from the worker */
+  report: Record<string, unknown> | undefined;
+  /** brightness of LED elements inside packages ("<element>" → 0..1) */
+  elements: Record<string, number>;
 }
 
-const DEFAULT_VISUAL: PartVisual = { selected: false, pressed: false, potPos: 0.5, brightness: 0, issue: false };
+const DEFAULT_VISUAL: PartVisual = { selected: false, pressed: false, potPos: 0.5, brightness: 0, issue: false, keys: new Set(), controls: {}, report: undefined, elements: {} };
 
 export function partTitle(p: Part): string {
   switch (p.kind) {
@@ -209,12 +245,14 @@ export function partTitle(p: Part): string {
       return 'Buzzer — + leg on the left';
     case 'ldr':
       return 'LDR (light sensor)';
+    default:
+      return moduleTitle(p);
   }
 }
 
-export function renderPart(p: Part, v: Partial<PartVisual> = {}): SVGGElement {
+export function renderPart(p: Part, v: Partial<PartVisual> = {}, board: BoardKind = 'mega'): SVGGElement {
   const vis = { ...DEFAULT_VISUAL, ...v };
-  const legs = legEndpoints(p).map((l) => (l.endpoint ? endpointXY(l.endpoint) : null));
+  const legs = legEndpoints(p).map((l) => (l.endpoint ? endpointXY(l.endpoint, board) : null));
   const cls = ['part', p.kind, vis.selected ? 'selected' : '', vis.issue ? 'issue' : '', vis.ghost ? `ghost ${vis.ghost}` : '', p.burned ? 'burned' : '']
     .filter(Boolean)
     .join(' ');
@@ -229,11 +267,11 @@ export function renderPart(p: Part, v: Partial<PartVisual> = {}): SVGGElement {
   }
   const xs = pts.map((q) => q.x);
   const ys = pts.map((q) => q.y);
-  const bbox = { x: Math.min(...xs) - 7, y: Math.min(...ys) - 22, w: Math.max(...xs) - Math.min(...xs) + 14, h: Math.max(...ys) - Math.min(...ys) + 29 };
+  let bbox = { x: Math.min(...xs) - 7, y: Math.min(...ys) - 22, w: Math.max(...xs) - Math.min(...xs) + 14, h: Math.max(...ys) - Math.min(...ys) + 29 };
 
   if (p.kind === 'button') {
     drawButton(g, pts, vis.pressed);
-  } else {
+  } else if (['resistor', 'led', 'pot', 'buzzer', 'ldr'].includes(p.kind)) {
     const a = pts[0]!;
     const b = pts[pts.length - 1]!;
     const L = Math.hypot(b.x - a.x, b.y - a.y);
@@ -257,11 +295,19 @@ export function renderPart(p: Part, v: Partial<PartVisual> = {}): SVGGElement {
         break;
     }
     g.append(body);
+  } else {
+    const box = drawModule(g, p, pts, vis);
+    if (box) bbox = box;
   }
   if (vis.selected || vis.issue) {
     g.append(el('rect', { x: bbox.x, y: bbox.y, width: bbox.w, height: bbox.h, rx: 4, class: 'part-outline' }));
   }
   return g;
+}
+
+/** patch a rendered part in place from a new module report / element brightness */
+export function patchPart(g: SVGGElement, p: Part, vis: Partial<PartVisual>): void {
+  updateModule(g, p, vis);
 }
 
 function leg(g: SVGGElement, x1: number, y1: number, x2: number, y2: number, cls = 'leg'): void {
@@ -300,6 +346,7 @@ function drawResistor(g: SVGGElement, L: number, ohms: number): void {
     const bx = x0 + 3 + i * (i === 3 ? 4.5 : 3.5) + (i === 3 ? bodyL - 20 : 0);
     g.append(el('rect', { x: bx, y: -4.5, width: 2, height: 9, fill: c }));
   });
+  g.append(el('text', { x: L / 2, y: -8, class: 'part-tiny centred' }, resistorLabel(ohms)));
 }
 
 function drawLed(g: SVGGElement, L: number, color: LedColor, brightness: number, burned: boolean): void {
@@ -373,4 +420,4 @@ export function endpointOfElement(target: EventTarget | null): Endpoint | null {
   return key ? endpointFromKey(key) : null;
 }
 
-export { endpointKey };
+export { endpointKey, partDef };

@@ -1,0 +1,95 @@
+/**
+ * HC-05 Bluetooth module: a transparent 9600-baud serial link to a "phone".
+ * Bytes the sketch sends (Serial1 on a Mega, or SoftwareSerial on any pins)
+ * appear in the phone terminal; what the user types in the terminal arrives
+ * at the sketch. When the module's RXD is on the hardware TX1 pin the bus
+ * routes bytes through the emulated USART1; otherwise the module decodes the
+ * UART waveform on RXD and bit-bangs TXD itself.
+ */
+import type { ModuleBehaviour, ModuleContext } from '../types';
+
+const BAUD = 9600;
+
+export function hc05(ctx: ModuleContext): ModuleBehaviour {
+  const us = ctx.cyclesPerUs;
+  const bitCycles = (1e6 / BAUD) * us;
+  let toPhone: number[] = [];
+  const fromPhone: number[] = [];
+  let txBusy = false;
+  let connected = false;
+  // software RX decoder on the RXD leg
+  let rxStart = -1;
+  let rxCancel: (() => void) | null = null;
+  const sampleFrame = (): void => {
+    // sample 8 data bits at the middle of each bit period after the start bit
+    let value = 0;
+    let i = 0;
+    const sample = (): void => {
+      value |= (ctx.level('RXD') ? 1 : 0) << i;
+      i++;
+      if (i < 8) rxCancel = ctx.after(bitCycles, sample);
+      else {
+        rxCancel = null;
+        rxStart = -1;
+        toPhone.push(value);
+      }
+    };
+    rxCancel = ctx.after(bitCycles * 1.5, sample);
+  };
+  const sendBit = (bits: number[], i: number): void => {
+    if (i >= bits.length) {
+      txBusy = false;
+      pump();
+      return;
+    }
+    ctx.drive('TXD', bits[i] ? 'high' : 'low');
+    ctx.after(bitCycles, () => sendBit(bits, i + 1));
+  };
+  const pump = (): void => {
+    if (txBusy || fromPhone.length === 0) return;
+    const b = fromPhone.shift()!;
+    if (hw) {
+      ctx.uartSend(b);
+      pump();
+      return;
+    }
+    txBusy = true;
+    const bits = [0, ...Array.from({ length: 8 }, (_, k) => (b >> k) & 1), 1];
+    sendBit(bits, 0);
+  };
+  let hw = false;
+  ctx.drive('TXD', 'high'); // idle
+  return {
+    uart: {
+      rxLeg: 'RXD',
+      txLeg: 'TXD',
+      baud: BAUD,
+      onByte(byte) {
+        hw = true;
+        toPhone.push(byte);
+      },
+    },
+    onLevel(leg, high, cycles) {
+      if (leg !== 'RXD' || hw || !ctx.powered()) return;
+      if (!high && rxStart < 0) {
+        rxStart = cycles;
+        sampleFrame();
+      }
+    },
+    tick() {
+      for (let ev = ctx.takeEvent(); ev; ev = ctx.takeEvent()) {
+        if (ev.key === 'byte') fromPhone.push(ev.value & 0xff);
+        else if (ev.key === 'connect') connected = ev.value >= 0.5;
+      }
+      ctx.drive('STATE', connected ? 'high' : 'low');
+      pump();
+      if (toPhone.length) {
+        ctx.report({ connected, powered: ctx.powered(), rx: toPhone });
+        toPhone = [];
+      } else ctx.report({ connected, powered: ctx.powered() });
+    },
+    dispose() {
+      rxCancel?.();
+    },
+  };
+}

@@ -2,6 +2,7 @@
  * The workbench's circuit state: parts, wires, hole occupancy, undo/redo.
  * Pure data; the canvas renders it and the worker simulates it.
  */
+import type { BoardKind } from '../../circuit/boards';
 import { endpointKey, isValidHole, type Endpoint } from '../../circuit/geometry';
 import { legEndpoints, partFits, type Circuit, type Part, type Rotation, type Wire, type WireColor } from '../../circuit/parts';
 
@@ -233,7 +234,17 @@ export class WorkbenchStore {
   clear(): void {
     if (!this.circuit.parts.length && !this.circuit.wires.length) return;
     this.push();
-    this.circuit = { parts: [], wires: [] };
+    this.circuit = { parts: [], wires: [], ...(this.circuit.board ? { board: this.circuit.board } : {}) };
+    this.selection = null;
+    this.emit();
+  }
+
+  /** change the Arduino on the bench; wires to pins that do not exist on the new board are dropped */
+  setBoard(board: BoardKind, keepsPin: (name: string) => boolean): void {
+    if ((this.circuit.board ?? 'mega') === board) return;
+    this.push();
+    this.circuit.board = board;
+    this.circuit.wires = this.circuit.wires.filter((w) => (w.from.type !== 'pin' || keepsPin(w.from.name)) && (w.to.type !== 'pin' || keepsPin(w.to.name)));
     this.selection = null;
     this.emit();
   }

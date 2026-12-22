@@ -54,12 +54,13 @@ function createWindow(): void {
 let compiling: Promise<unknown> | null = null;
 
 function registerIpc(): void {
-  ipcMain.handle(IPC.compile, async (_event, source: unknown) => {
+  ipcMain.handle(IPC.compile, async (_event, source: unknown, fqbn: unknown) => {
     if (typeof source !== 'string') throw new TypeError('compile: source must be a string');
     if (source.length > 512 * 1024) throw new RangeError('compile: sketch too large');
+    if (fqbn !== undefined && (typeof fqbn !== 'string' || !/^arduino:avr:[a-z0-9:=]+$/.test(fqbn))) throw new TypeError('compile: bad board');
     // One compile at a time: arduino-cli shares a build cache.
     while (compiling) await compiling.catch(() => undefined);
-    const job = compileSketch(source, { vendorDir: vendorDir() });
+    const job = compileSketch(source, { vendorDir: vendorDir(), ...(typeof fqbn === 'string' ? { fqbn } : {}) });
     compiling = job;
     try {
       return await job;

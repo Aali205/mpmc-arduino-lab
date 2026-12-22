@@ -1,8 +1,12 @@
 // must come first: in a plain browser it installs window.mpmc before anything below uses it
 import { WEB_DEMO } from './webBridge';
+import '../circuit/catalog';
+import { BOARDS, BOARD_KINDS, boardDef, pinLabelOf, type BoardKind } from '../circuit/boards';
+import { hasDrawnPin } from '../circuit/geometry';
 import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
-import { WIRE_COLORS, type Circuit, type LedColor, type PartKind } from '../circuit/parts';
+import { PART_DEFS, WIRE_COLORS, type Circuit, type PartParams } from '../circuit/parts';
 import type { Warning } from '../circuit/solver';
+import type { ExperimentPin } from '../experiments/catalog';
 import type { PinSummary } from '../emulator/pinMonitor';
 import { EXPERIMENTS, type Experiment } from '../experiments/catalog';
 import { buildCustomExperiment, isCustom, nextCustomId, parseCustomList, toInput, type CustomExperiment } from '../experiments/custom';
@@ -12,6 +16,7 @@ import type { CompileResult, ExamConfig, ExamExperimentResult, ExamResult, MpmcB
 import type { BenchReport, FromWorker, ToWorker } from '../shared/simProtocol';
 import { BuzzerAudio } from './audio';
 import { createEditor, type Editor } from './editor';
+import { setupInspector, setupPicker } from './partsUi';
 import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
 import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
@@ -26,7 +31,6 @@ declare global {
   }
 }
 
-const CARD_PINS = [8, 9, 10, 11, 12, 13, 54];
 const KEY_EXP = 'mpmc.exp';
 const KEY_DONE = 'mpmc.done';
 const KEY_EXAM = 'mpmc.exam.session';
@@ -56,8 +60,7 @@ const benchWarn = $<HTMLDivElement>('bench-warn');
 const wiringMsgs = $<HTMLDivElement>('wiring-msgs');
 const roomLight = $<HTMLInputElement>('room-light');
 const roomLightValue = $<HTMLSpanElement>('room-light-value');
-const resValue = $<HTMLSelectElement>('res-value');
-const ledColor = $<HTMLSelectElement>('led-color');
+const boardSelect = $<HTMLSelectElement>('board-select');
 const runBadge = $<HTMLSpanElement>('run-badge');
 const diagram = $<HTMLDivElement>('diagram');
 const btnHold = $<HTMLButtonElement>('btn-hold');
@@ -165,8 +168,14 @@ function renderSidebar(): void {
   }
 }
 
+/** the Arduino on the bench */
+const currentBoard = (): BoardKind => store.circuit.board ?? 'mega';
 function pinLabel(pin: number): string {
-  return pin >= 54 ? `A${pin - 54}` : `D${pin}`;
+  return pinLabelOf(pin, currentBoard());
+}
+/** experiment pins are written for the Mega (A0 = 54); map analog ones onto the bench board */
+function expPin(p: ExperimentPin): number {
+  return p.analogChannel !== undefined ? boardDef(currentBoard()).analogBase + p.analogChannel : p.pin;
 }
 
 function renderCard(): void {
@@ -178,7 +187,7 @@ function renderCard(): void {
   $('exp-title-alt').textContent = e.title[otherLang()];
   $('exp-desc').textContent = tm(e.description);
   $('exp-parts').textContent = tm(e.partsList);
-  $('exp-pins').textContent = e.pins.map((p) => `${pinLabel(p.pin)} (${p.role})`).join(', ');
+  $('exp-pins').textContent = e.pins.map((p) => `${pinLabel(expPin(p))} (${p.role})`).join(', ');
   $('exp-wiring').textContent = tm(e.wiring);
   const badge = $('exp-done');
   if (exam) {
@@ -244,10 +253,14 @@ const wb = new Workbench($<SVGSVGElement & HTMLElement>('bench'), store, {
     currentMode = mode;
     renderModeHint();
   },
+  onEvent: (partId, key, value) => send({ type: 'event', partId, key, value }),
+  onView: (zoom) => {
+    $('zoom-level').textContent = `${Math.round(zoom * 100)}%`;
+  },
 });
 
 function renderModeHint(): void {
-  modeHint.textContent = currentMode === 'place' ? t('hintPlace') : currentMode === 'wire' ? t('hintWire') : t('hintIdle');
+  modeHint.textContent = currentMode === 'place' ? t('hintPlace') : currentMode === 'wire' ? t('hintWire') : `${t('hintIdle')} ${t('hintIdleZoom')}`;
 }
 
 let circuitSendQueued = false;
@@ -285,23 +298,38 @@ function selectExperiment(id: number): void {
   editor.setValue(localStorage.getItem(keySketch(id)) ?? sketchTemplate(e));
   editor.clearDiagnostics();
   store.replace(readCircuit(keyCircuit(id)));
+  boardSelect.value = currentBoard();
+  rebuildPinCards();
   diagram.hidden = true;
   showCheck(null);
-  plotter.setSeries(e.pins.map((p, i) => ({ pin: p.pin, label: `${pinLabel(p.pin)} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
+  plotter.setSeries(e.pins.map((p, i) => ({ pin: expPin(p), label: `${pinLabel(expPin(p))} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
   renderSidebar();
   renderCard();
   compileOutput.textContent = '';
   setStatus(t('ready'));
 }
 
-// parts bin
-for (const b of document.querySelectorAll<HTMLButtonElement>('.bin-item')) {
-  b.addEventListener('click', () => {
-    const kind = b.dataset['kind'] as PartKind;
-    const params = kind === 'resistor' ? { value: Number(resValue.value) } : kind === 'led' ? { color: ledColor.value as LedColor } : {};
-    wb.beginPlace(kind, params);
-  });
-}
+// parts bin (picker), inspector, zoom, board
+const uiHost = {
+  beginPlace: (kind: string, params: PartParams) => wb.beginPlace(kind, params),
+  sendEvent: (partId: string, key: string, value: number) => send({ type: 'event', partId, key, value }),
+};
+setupPicker($('picker'), uiHost);
+const inspector = setupInspector($('inspector'), store, wb, uiHost);
+$('btn-zoom-in').addEventListener('click', () => wb.zoomBy(1.25));
+$('btn-zoom-out').addEventListener('click', () => wb.zoomBy(1 / 1.25));
+$('btn-zoom-fit').addEventListener('click', () => wb.zoomFit());
+$('btn-zoom-board').addEventListener('click', () => wb.zoomBoard());
+boardSelect.value = currentBoard();
+boardSelect.addEventListener('change', () => {
+  const kind = boardSelect.value as BoardKind;
+  if (!BOARD_KINDS.includes(kind)) return;
+  if (running) stopSim();
+  store.setBoard(kind, (name) => hasDrawnPin(name, kind) || /^GND\d?$/.test(name));
+  rebuildPinCards();
+  renderCard();
+  setStatus(t('boardChanged', { b: BOARDS[kind].name }));
+});
 {
   const sw = $<HTMLDivElement>('swatches');
   for (const c of WIRE_COLORS) {
@@ -480,24 +508,30 @@ interface Card {
   meta: HTMLSpanElement;
 }
 const cards = new Map<number, Card>();
-for (const pin of CARD_PINS) {
-  const root = document.createElement('div');
-  root.className = 'pin-card';
-  root.id = `pin-card-${pin}`;
-  const lamp = document.createElement('span');
-  lamp.className = 'lamp';
-  const name = document.createElement('span');
-  name.className = 'name';
-  name.textContent = pinLabel(pin);
-  const lvl = document.createElement('span');
-  lvl.className = 'lvl';
-  lvl.textContent = '—';
-  const meta = document.createElement('span');
-  meta.className = 'meta';
-  root.append(lamp, name, lvl, meta);
-  pinCards.appendChild(root);
-  cards.set(pin, { root, lamp, lvl, meta });
+function rebuildPinCards(): void {
+  cards.clear();
+  pinCards.replaceChildren();
+  const b = boardDef(currentBoard());
+  for (const pin of [8, 9, 10, 11, 12, 13, b.analogBase]) {
+    const root = document.createElement('div');
+    root.className = 'pin-card';
+    root.id = `pin-card-${pin}`;
+    const lamp = document.createElement('span');
+    lamp.className = 'lamp';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = pinLabel(pin);
+    const lvl = document.createElement('span');
+    lvl.className = 'lvl';
+    lvl.textContent = '—';
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    root.append(lamp, name, lvl, meta);
+    pinCards.appendChild(root);
+    cards.set(pin, { root, lamp, lvl, meta });
+  }
 }
+rebuildPinCards();
 
 const plotter = new PinPlotter($<HTMLCanvasElement>('plot'));
 
@@ -563,6 +597,10 @@ function renderBench(r: BenchReport): void {
     texts.push(`${burnedLeds.length} ${t('burnedLed')}`);
   }
   for (const i of r.inputs) if (i.floating) texts.push(t('warnFloating', { p: pinLabel(i.pin) }));
+  for (const id of r.unpowered) {
+    const p = store.part(id);
+    if (p) texts.push(t('warnUnpowered', { part: tm(PART_DEFS[p.kind]!.label) }));
+  }
   benchWarn.hidden = texts.length === 0;
   benchWarn.replaceChildren(...texts.map((x) => Object.assign(document.createElement('div'), { textContent: x })));
 }
@@ -599,6 +637,13 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       break;
     case 'pinstats':
       renderPinStats(m.tUs, m.pins);
+      break;
+    case 'modules':
+      wb.setReports(m.reports);
+      for (const [id, r] of Object.entries(m.reports)) {
+        const rx = r['rx'];
+        if (Array.isArray(rx) && rx.length) inspector.appendTerminal(id, rx as number[]);
+      }
       break;
     case 'bench':
       renderBench(m.report);
@@ -656,7 +701,7 @@ async function compile(): Promise<CompileResult | null> {
   compileOutput.textContent = '…';
   localStorage.setItem(keySketch(currentId), editor.getValue());
   try {
-    const r = await window.mpmc.compile(editor.getValue());
+    const r = await window.mpmc.compile(editor.getValue(), BOARDS[currentBoard()].fqbn);
     showCompileResult(r);
     if (!r.ok) {
       const n = r.diagnostics.filter((d) => d.severity === 'error').length;
@@ -974,7 +1019,7 @@ function saveCustomDialog(): void {
     // keep the student's sketch/circuit; just redraw the card and plot series
     renderSidebar();
     renderCard();
-    plotter.setSeries(e.pins.map((p, i) => ({ pin: p.pin, label: `${pinLabel(p.pin)} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
+    plotter.setSeries(e.pins.map((p, i) => ({ pin: expPin(p), label: `${pinLabel(expPin(p))} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
   } else {
     selectExperiment(e.id);
   }

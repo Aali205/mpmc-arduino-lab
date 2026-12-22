@@ -1,17 +1,21 @@
 /// <reference lib="webworker" />
 /**
- * Emulator worker: runs the ATmega2560 off the UI thread, paces it to
- * wall-clock time (1 simulated second ≈ 1 real second) and couples it to the
- * student's circuit: every few milliseconds the resistive solver turns the
- * MCU's pin drives into LED currents / buzzer voltages and feeds the
- * resulting input-pin voltages back into the emulator.
+ * Emulator worker: runs the chosen Arduino (Mega 2560, Uno or Nano) off the
+ * UI thread, paces it to wall-clock time (1 simulated second ≈ 1 real second)
+ * and couples it to the student's circuit two ways:
+ *   - the resistive solver (LEDs, resistors, buttons, pots …) every few ms;
+ *   - the module bus (sensors, displays, drivers) cycle by cycle.
  */
+import '../circuit/catalog';
+import { analogChannelOf, pinNameOf } from '../circuit/boards';
 import { Netlist } from '../circuit/netlist';
 import { DEFAULT_BENCH, type BenchState, type Circuit } from '../circuit/parts';
 import { evaluateBench, type PinActivity } from '../circuit/solver';
-import { Mega2560Board } from '../emulator/board';
+import { createBoard } from '../emulator/board';
 import { PinMonitor } from '../emulator/pinMonitor';
+import type { SimBoard } from '../emulator/simBoard';
 import type { BenchReport, FromWorker, ToWorker } from '../shared/simProtocol';
+import { Bus } from '../sim/bus';
 import { PinState } from 'avr8js';
 
 const CLOCK_HZ = 16_000_000;
@@ -33,8 +37,9 @@ const BENCH_REPORT_INTERVAL_MS = 50;
 const ALWAYS_WATCH = [8, 9, 10, 11, 12, 13];
 const DIGITAL_THRESHOLD_V = 2.5;
 
-let board: Mega2560Board | null = null;
+let board: SimBoard | null = null;
 let monitor: PinMonitor | null = null;
+let bus: Bus | null = null;
 let running = false;
 
 let circuit: Circuit = { parts: [], wires: [] };
@@ -58,6 +63,8 @@ let runWallStart = 0;
 const post = (m: FromWorker): void => {
   (self as unknown as Worker).postMessage(m);
 };
+
+const boardKind = (): 'mega' | 'uno' | 'nano' => circuit.board ?? 'mega';
 
 function flushSerial(): void {
   if (serialBuf.length) {
@@ -95,13 +102,29 @@ function sendStats(now: number): void {
 }
 
 // ---------------------------------------------------------------- circuit coupling
+function rebuildBus(): void {
+  bus?.dispose();
+  bus = board ? new Bus(board, netlist, circuit, bench) : null;
+}
+
 function setCircuit(c: Circuit): void {
+  const boardChanged = (c.board ?? 'mega') !== boardKind();
   circuit = c;
   netlist = new Netlist(circuit);
   circuitPins = [...new Set(netlist.nets.flatMap((n) => netlist.arduinoPinsOn(n.id)))];
+  if (boardChanged && board) {
+    // a different chip: the program must be uploaded again
+    running = false;
+    monitor?.dispose();
+    bus?.dispose();
+    board = null;
+    monitor = null;
+    bus = null;
+  }
   if (board) {
     monitor?.dispose();
     monitor = new PinMonitor(board, watchPins());
+    rebuildBus();
   }
   evaluate(true);
 }
@@ -113,7 +136,12 @@ function pinActivities(): PinActivity[] {
     return circuitPins.map((pin) => ({ pin, mode: 'input', high: false, duty: 0, frequencyHz: 0 }));
   }
   return circuitPins.map((pin) => {
-    const st = board!.pinState(pin);
+    let st: PinState;
+    try {
+      st = board!.pinState(pin);
+    } catch {
+      return { pin, mode: 'input', high: false, duty: 0, frequencyHz: 0 };
+    }
     if (st === PinState.Input) return { pin, mode: 'input', high: false, duty: 0, frequencyHz: 0 };
     if (st === PinState.InputPullUp) return { pin, mode: 'pullup', high: false, duty: 0, frequencyHz: 0 };
     const s = monitor!.summary(pin, PIN_WINDOW_US);
@@ -123,11 +151,25 @@ function pinActivities(): PinActivity[] {
   });
 }
 
+/** bench state as the solver sees it: UI controls plus module-driven switch states (relay coils) */
+function solverBench(): BenchState {
+  if (!bus) return bench;
+  const reports = bus.takeReports();
+  const module = { ...bench.module };
+  for (const p of circuit.parts) {
+    if (p.kind === 'relay-module') module[p.id] = { ...(module[p.id] ?? {}), on: reports[p.id]?.['on'] ? 1 : 0 };
+  }
+  return { ...bench, module };
+}
+
 /** Solve the circuit, apply the inputs to the emulator, optionally report to the UI. */
 function evaluate(report: boolean): void {
-  const ev = evaluateBench(netlist, circuit, bench, pinActivities());
+  bus?.tick();
+  const ev = evaluateBench(netlist, circuit, solverBench(), pinActivities());
+  const kind = boardKind();
   if (board) {
     for (const [pin, inp] of ev.inputs) {
+      if (bus?.ownedPins.has(pin)) continue; // the bus drives these cycle by cycle
       let high: boolean;
       let volts = inp.volts;
       if (inp.floating) {
@@ -140,19 +182,30 @@ function evaluate(report: boolean): void {
       } else {
         high = volts > DIGITAL_THRESHOLD_V;
       }
-      board.setPinInput(pin, high);
-      if (pin >= 54 && pin <= 69) board.setAnalogVoltage(pin - 54, Math.max(0, Math.min(5, volts)));
+      try {
+        board.setPinInput(pin, high);
+        const ch = analogChannelOf(pin, kind);
+        if (ch !== null) board.setAnalogVoltage(ch, Math.max(0, Math.min(5, volts)));
+      } catch {
+        /* pin not on this board */
+      }
     }
   }
   if (report) {
+    const inputs = [...ev.inputs].map(([pin, v]) => {
+      const owned = bus?.inputOf(pin);
+      return owned ? { pin, volts: owned.volts, floating: owned.floating } : { pin, volts: v.volts, floating: v.floating };
+    });
     const r: BenchReport = {
       leds: Object.fromEntries(ev.ledBrightness),
       buzzers: Object.fromEntries(ev.buzzerHz),
-      inputs: [...ev.inputs].map(([pin, v]) => ({ pin, volts: v.volts, floating: v.floating })),
+      inputs,
       warnings: ev.warnings,
       burnedNow: ev.burnedNow,
+      unpowered: bus?.unpowered() ?? [],
     };
     post({ type: 'bench', report: r });
+    if (bus) post({ type: 'modules', reports: bus.takeReports() });
   }
 }
 
@@ -160,12 +213,14 @@ function evaluate(report: boolean): void {
 function load(hex: string): void {
   running = false;
   monitor?.dispose();
-  board = new Mega2560Board();
+  bus?.dispose();
+  board = createBoard(boardKind());
   board.loadHex(hex);
   monitor = new PinMonitor(board, watchPins());
   board.usart0.onByteTransmit = (b) => {
     serialBuf += String.fromCharCode(b);
   };
+  rebuildBus();
   evaluate(true);
   sendPinStats();
   post({ type: 'loaded' });
@@ -255,10 +310,17 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
         break;
       case 'setBench':
         bench = msg.bench;
+        bus?.setBench(bench);
         evaluate(true);
+        break;
+      case 'event':
+        bus?.pushEvent({ partId: msg.partId, key: msg.key, value: msg.value });
+        evaluate(false);
         break;
     }
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   }
 };
+
+export { pinNameOf };

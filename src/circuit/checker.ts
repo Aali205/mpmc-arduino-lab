@@ -5,7 +5,7 @@
  * messages.
  */
 import { Netlist } from './netlist';
-import { resistorLabel, type Circuit, type LedColor, type Part, type PartKind } from './parts';
+import { PART_DEFS, resistorLabel, type Circuit, type LedColor, type Part, type PartKind } from './parts';
 
 export interface Msg {
   en: string;
@@ -118,6 +118,8 @@ const colorName: Record<LedColor, Msg> = {
   green: m('green', 'أخضر'),
   yellow: m('yellow', 'أصفر'),
   blue: m('blue', 'أزرق'),
+  white: m('white', 'أبيض'),
+  orange: m('orange', 'برتقالي'),
 };
 
 export function partLabel(p: Part): Msg {
@@ -134,6 +136,8 @@ export function partLabel(p: Part): Msg {
       return m('buzzer', 'البازر');
     case 'ldr':
       return m('LDR', 'المقاومة الضوئية LDR');
+    default:
+      return PART_DEFS[p.kind]?.label ?? m(p.kind, p.kind);
   }
 }
 
@@ -216,7 +220,7 @@ function chainExists(
   polarity: boolean,
 ): boolean {
   const legsOf = (p: Part): string[] =>
-    p.kind === 'pot' ? ['end1', 'end2'] : p.kind === 'button' ? ['1a', '2a'] : p.kind === 'led' ? ['anode', 'cathode'] : p.kind === 'buzzer' ? ['+', '-'] : ['1', '2'];
+    p.kind === 'pot' ? ['end1', 'end2'] : p.kind === 'button' ? ['1a', '2a'] : p.kind === 'led' ? ['anode', 'cathode'] : p.kind === 'buzzer' ? ['+', '-'] : p.kind === 'resistor' || p.kind === 'ldr' ? ['1', '2'] : (PART_DEFS[p.kind]?.legs.map((l) => l.name) ?? []);
   const walk = (net: number, remaining: typeof parts): boolean => {
     if (remaining.length === 0) return net === to;
     for (let i = 0; i < remaining.length; i++) {

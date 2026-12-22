@@ -1,17 +1,18 @@
 /**
- * Physical layout of the bench: a half-size breadboard (30 columns, rows a–j,
- * two power rails on each side) and the Arduino Mega headers. Pure data +
- * helpers; shared by the netlist (electrical node ids) and the renderer
- * (coordinates).
+ * Physical layout of the bench: a full-size breadboard (63 columns, rows a–j,
+ * two power rails on each side) and the Arduino headers of the chosen board.
+ * Pure data + helpers; shared by the netlist (electrical node ids) and the
+ * renderer (coordinates).
  */
+import { BOARDS, DEFAULT_BOARD, arduinoPinNumber as boardPinNumber, boardDef, canonicalPinName as boardCanonical, type BoardKind } from './boards';
 
-export const BB_COLS = 30;
+export const BB_COLS = 63;
 export const BB_ROWS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] as const;
 export type BbRow = (typeof BB_ROWS)[number];
 export type RailId = 'T+' | 'T-' | 'B+' | 'B-';
 export const RAILS: readonly RailId[] = ['T+', 'T-', 'B+', 'B-'];
-/** holes per rail (5 groups of 5) */
-export const RAIL_HOLES = 25;
+/** holes per rail (10 groups of 5) */
+export const RAIL_HOLES = 50;
 
 /** Where a wire end or a part leg sits. */
 export type Endpoint =
@@ -21,43 +22,25 @@ export type Endpoint =
 
 export type PinName = string; // 'D13', 'A0', '5V', 'GND', ...
 
-/** Arduino header pins exposed on the bench, grouped as drawn on the board. */
-export const MEGA_HEADERS: { group: string; pins: PinName[] }[] = [
-  { group: 'digital-high', pins: ['SCL', 'SDA', 'AREF', 'GND', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'] },
-  { group: 'digital-low', pins: ['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'] },
-  { group: 'comm', pins: ['D14', 'D15', 'D16', 'D17', 'D18', 'D19', 'D20', 'D21'] },
-  { group: 'power', pins: ['IOREF', 'RESET', '3V3', '5V', 'GND', 'GND', 'VIN'] },
-  { group: 'analog-low', pins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'] },
-  { group: 'analog-high', pins: ['A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15'] },
-];
-
 /** Electrical node id of an endpoint (what the netlist unions). */
-export function nodeIdOf(e: Endpoint): string {
+export function nodeIdOf(e: Endpoint, board: BoardKind = DEFAULT_BOARD): string {
   switch (e.type) {
     case 'hole':
       return BB_ROWS.indexOf(e.row) < 5 ? `bb:T${e.col}` : `bb:B${e.col}`;
     case 'rail':
       return `rail:${e.rail}`;
     case 'pin':
-      return pinNodeId(e.name);
+      return pinNodeId(e.name, board);
   }
 }
 
-/** All GND pins share one node; everything else is its own node. */
-export function pinNodeId(name: PinName): string {
-  return `pin:${canonicalPinName(name)}`;
+/** All GND pins share one node; aliases (SDA/SCL) share the node of the pin they duplicate. */
+export function pinNodeId(name: PinName, board: BoardKind = DEFAULT_BOARD): string {
+  return `pin:${boardCanonical(name, board)}`;
 }
 
-/** Arduino digital pin number for a 'Dn' / 'An' node, or null for power pins. */
-export function arduinoPinNumber(name: PinName): number | null {
-  const d = /^D(\d+)$/.exec(name);
-  if (d) return Number(d[1]);
-  const a = /^A(\d+)$/.exec(name);
-  if (a) return 54 + Number(a[1]);
-  if (name === 'SDA') return 20;
-  if (name === 'SCL') return 21;
-  return null;
-}
+export const canonicalPinName = boardCanonical;
+export const arduinoPinNumber = boardPinNumber;
 
 export function endpointKey(e: Endpoint): string {
   switch (e.type) {
@@ -85,8 +68,8 @@ export function isValidHole(col: number, row: string): row is BbRow {
 export const PITCH = 12; // hole pitch
 export const BOARD = {
   /** breadboard top-left corner */
-  x: 400,
-  y: 40,
+  x: 420,
+  y: 96,
   /** padding around the hole field */
   pad: 18,
   get width(): number {
@@ -135,64 +118,75 @@ export function railXY(rail: RailId, index: number): { x: number; y: number } {
   };
 }
 
-export function endpointXY(e: Endpoint): { x: number; y: number } {
+export function endpointXY(e: Endpoint, board: BoardKind = DEFAULT_BOARD): { x: number; y: number } {
   switch (e.type) {
     case 'hole':
       return holeXY(e.col, e.row);
     case 'rail':
       return railXY(e.rail, e.index);
     case 'pin':
-      return pinXY(e.name);
+      return pinXY(e.name, board);
   }
 }
 
-// Arduino Mega drawing: 330 × 230 at (20, 60). Header pins are laid out here.
-export const MEGA = { x: 20, y: 60, width: 350, height: 236 };
-/** SVG canvas size (user units) */
-export const VIEW = { width: BOARD.x + BOARD.width + 20, height: 320 };
+/** SVG canvas size (user units); the workbench zooms/pans inside it */
+export const VIEW = { width: BOARD.x + BOARD.width + 24, height: 420 };
 
-const pinPositions = new Map<string, { x: number; y: number }>();
-{
+/** Where the Arduino board is drawn (left of the breadboard, vertically centred on it). */
+export function boardRect(board: BoardKind = DEFAULT_BOARD): { x: number; y: number; width: number; height: number } {
+  const b = boardDef(board);
+  const midY = BOARD.y + BOARD.height / 2;
+  return { x: 20, y: midY - b.height / 2, width: b.width, height: b.height };
+}
+
+const pinPositionCache = new Map<BoardKind, Map<string, { x: number; y: number }>>();
+
+function pinPositions(board: BoardKind): Map<string, { x: number; y: number }> {
+  let m = pinPositionCache.get(board);
+  if (m) return m;
+  m = new Map();
+  const b = BOARDS[board];
+  const r = boardRect(board);
   const P = PITCH;
-  // top header, right-to-left like the real board: SCL SDA AREF GND 13..8 | 7..0 | 14..21
-  let x = MEGA.x + MEGA.width - 24;
-  const y = MEGA.y + 14;
-  const topGroups = [MEGA_HEADERS[0]!.pins, MEGA_HEADERS[1]!.pins, MEGA_HEADERS[2]!.pins];
-  for (const g of topGroups) {
-    for (const name of g) {
-      pinPositions.set(name === 'GND' ? 'GND' : name, { x, y });
+  // top header(s): right-to-left like the real boards
+  let x = r.x + r.width - 24;
+  const y = r.y + 14;
+  let gndSeen = 0;
+  const put = (name: string, px: number, py: number): void => {
+    m!.set(name === 'GND' ? (gndSeen++ === 0 ? 'GND' : `GND${gndSeen - 1}`) : name, { x: px, y: py });
+  };
+  for (const g of b.top) {
+    for (const name of g.pins) {
+      put(name, x, y);
       x -= P;
     }
     x -= P / 2;
   }
-  // bottom headers, left-to-right: power | A0..A7 | A8..A15
-  x = MEGA.x + 70;
-  const yb = MEGA.y + MEGA.height - 14;
-  const bottomGroups = [MEGA_HEADERS[3]!.pins, MEGA_HEADERS[4]!.pins, MEGA_HEADERS[5]!.pins];
-  let gndSeen = 0;
-  for (const g of bottomGroups) {
-    for (const name of g) {
-      if (name === 'GND') {
-        pinPositions.set(`GND${++gndSeen}`, { x, y: yb });
-      } else {
-        pinPositions.set(name, { x, y: yb });
-      }
+  // bottom header(s): left-to-right
+  x = r.x + (board === 'nano' ? r.width - 24 - P * (b.bottom[0]!.pins.length - 1) : 70);
+  const yb = r.y + r.height - 14;
+  for (const g of b.bottom) {
+    for (const name of g.pins) {
+      put(name, x, yb);
       x += P;
     }
     x += P / 2;
   }
+  pinPositionCache.set(board, m);
+  return m;
 }
 
 /** Pin names that have a drawn position (GND appears as 'GND', 'GND1', 'GND2'). */
-export const DRAWN_PINS: readonly string[] = [...pinPositions.keys()];
+export function drawnPins(board: BoardKind = DEFAULT_BOARD): readonly string[] {
+  return [...pinPositions(board).keys()];
+}
 
-export function pinXY(name: PinName): { x: number; y: number } {
-  const p = pinPositions.get(name);
-  if (!p) throw new Error(`no drawn position for pin ${name}`);
+export function pinXY(name: PinName, board: BoardKind = DEFAULT_BOARD): { x: number; y: number } {
+  const p = pinPositions(board).get(name);
+  if (!p) throw new Error(`no drawn position for pin ${name} on ${board}`);
   return p;
 }
 
-/** 'GND1' / 'GND2' are drawn aliases of the GND node. */
-export function canonicalPinName(name: string): PinName {
-  return /^GND\d?$/.test(name) ? 'GND' : name;
+export function hasDrawnPin(name: PinName, board: BoardKind = DEFAULT_BOARD): boolean {
+  return pinPositions(board).has(name);
 }
