@@ -21,6 +21,8 @@ asar: true
 extraResources:
   - from: vendor/arduino-cli
     to: vendor/arduino-cli
+  - from: vendor/arduino-user/libraries
+    to: vendor/arduino-user/libraries
   - from: vendor/arduino-data
     to: vendor/arduino-data
     filter:

@@ -18,6 +18,7 @@
     "gen:pinmap": "node scripts/gen-pinmap.mjs",
     "gen:icon": "node scripts/gen-icon.mjs",
     "fetch:toolchain": "node scripts/fetch-toolchain.mjs",
+    "fetch:libraries": "node scripts/fetch-libraries.mjs",
     "pack": "electron-vite build && electron-builder --win nsis --config electron-builder.yml --publish never"
   },
   "devDependencies": {

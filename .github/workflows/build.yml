@@ -33,6 +33,9 @@ jobs:
       - name: Fetch Arduino toolchain (arduino-cli + arduino:avr core)
         run: npm run fetch:toolchain
 
+      - name: Fetch the Arduino libraries the module experiments use
+        run: npm run fetch:libraries
+
       - name: Typecheck
         run: npm run typecheck
 

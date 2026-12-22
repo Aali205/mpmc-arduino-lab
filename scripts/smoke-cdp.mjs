@@ -4,7 +4,8 @@
 // brightness, 4 LED without resistor burns out, 5 button without pull-down
 // floats, 6 live checker + compile error underlined, 7 Solution places wiring + code / exam settings,
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
-// experiment (create, reference wiring, edit, reload, delete). Screenshots in .tmp/.
+// experiment (create, reference wiring, edit, reload, delete), 10 an HC-SR04 module
+// experiment end to end (bus, inspector slider). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
 //   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
@@ -128,6 +129,9 @@ const setLang = (lang) => evaluate(`(() => { if (document.documentElement.lang !
 console.log('lang:', await setLang('en'));
 
 // Solutions are open to everyone: the Solution button places the reference wiring and loads the code.
+
+/** number of built-in experiments in the sidebar */
+const BUILTIN = 18;
 
 const BLINK_DEMO = `void setup() {
   pinMode(13, OUTPUT);
@@ -352,7 +356,7 @@ await sleep(800);
 const s7saved = await evaluate(`document.getElementById('exam-save-msg').textContent`);
 await evaluate(`document.getElementById('dlg-teacher').close(); 0`);
 console.log('scenario 7:', JSON.stringify({ ...s7a, ...s7b, saved: s7saved }));
-const ok7 = s7a.bench === 2 && s7a.wires >= 2 && /Experiment 1: Blink/.test(s7a.sol) && /Ideal wiring placed/.test(s7a.msg) && /Solution placed/.test(s7a.status) && s7a.solutionShown && s7b.dialog && s7b.noPasscode && s7b.checks === 10 && s7b.examBarHidden && /Saved/.test(s7saved);
+const ok7 = s7a.bench === 2 && s7a.wires >= 2 && /Experiment 1: Blink/.test(s7a.sol) && /Ideal wiring placed/.test(s7a.msg) && /Solution placed/.test(s7a.status) && s7a.solutionShown && s7b.dialog && s7b.noPasscode && s7b.checks === BUILTIN && s7b.examBarHidden && /Saved/.test(s7saved);
 
 // --- Scenario 8: exam mode — restricted UI, timed, result file -------------
 await evaluate(`document.getElementById('btn-exam').click(); 0`);
@@ -418,7 +422,7 @@ const checks8 = {
   timer: /^(1:00|0:5\d)$/.test(s8.timer),
   cleanBench: s8.bench === 0 && /1 of 1/.test(s8.badge),
   submitted: s8done.dialog && /Wiring 1\/1 · Sketch ran 1\/1 · Total 2\/2/.test(s8done.score) && /exam-results/.test(s8done.path),
-  backToPractice: !s8done.exam && s8done.sidebar === 11 /* 10 experiments + the "new experiment" row */ && !s8done.barShown && s8done.practiceSketchBack,
+  backToPractice: !s8done.exam && s8done.sidebar === BUILTIN + 1 /* experiments + the "new experiment" row */ && !s8done.barShown && s8done.practiceSketchBack,
   teacherSeesResult: s8rows.some((r) => r[1] === 'Test Student' && r[2] === '2026-001' && r[4].startsWith('2/2')),
 };
 console.log('scenario 8 checks:', JSON.stringify(checks8));
@@ -507,19 +511,49 @@ const s9del = await evaluate(`({
 })`);
 console.log('scenario 9 after:', JSON.stringify({ s9auto, s9edit, s9reload: { ...s9reload, sketch: s9reload.sketch.slice(0, 20) }, s9del }));
 const checks9 = {
-  addRow: s9before.rows === 11 && s9before.add,
+  addRow: s9before.rows === BUILTIN + 1 && s9before.add,
   titleRequired: s9empty.open && s9empty.err.length > 0 && s9empty.sketchRowShown,
-  created: !s9.open && s9.rows === 12 && s9.activeNo === '11' && s9.activeTitle === 'Press counter' && s9.num === '11' && s9.title === 'Press counter',
+  created: !s9.open && s9.rows === BUILTIN + 2 && s9.activeNo === String(BUILTIN + 1) && s9.activeTitle === 'Press counter' && s9.num === String(BUILTIN + 1) && s9.title === 'Press counter',
   pins: s9.pins === 'D2 (button), D13 (LED), A0 (pot)',
-  freshExperiment: s9.template.includes('11: Press counter') && s9.bench === 0 && s9.badge === 'custom' && s9.tab === 'sketch_press_counter_101.ino',
+  freshExperiment: s9.template.includes(`${BUILTIN + 1}: Press counter`) && s9.bench === 0 && s9.badge === 'custom' && s9.tab === 'sketch_press_counter_101.ino',
   restricted: s9.checkDisabled && s9.diagramDisabled && s9.editShown && s9.saved === 1 && s9.refParts === 2,
   autoWire: s9auto.bench === 2 && /Reference wiring placed/.test(s9auto.msg),
   edit: /Edit experiment/.test(s9edit.heading) && s9edit.titleEn === 'Press counter' && s9edit.pins === '2 button, 13 LED, A0 pot',
-  reload: s9reload.rows === 12 && s9reload.title === 'Press counter v2' && s9reload.num === '11' && s9reload.sketch === '// my counter sketch' && s9reload.refParts === 2,
-  deleted: s9del.rows === 11 && s9del.num === '1' && s9del.saved === 0 && s9del.leftovers === 0 && s9del.editHidden,
+  reload: s9reload.rows === BUILTIN + 2 && s9reload.title === 'Press counter v2' && s9reload.num === String(BUILTIN + 1) && s9reload.sketch === '// my counter sketch' && s9reload.refParts === 2,
+  deleted: s9del.rows === BUILTIN + 1 && s9del.num === '1' && s9del.saved === 0 && s9del.leftovers === 0 && s9del.editHidden,
 };
 console.log('scenario 9 checks:', JSON.stringify(checks9));
 const ok9 = Object.values(checks9).every(Boolean);
+
+// --- Scenario 10: a module experiment end to end (HC-SR04 on the bus) --------
+await evaluate(`window.__mpmc.selectExperiment(11); 0`);
+await sleep(300);
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(300);
+const s10wiring = await evaluate(`({ parts: document.querySelectorAll('#bench .part').length, wires: document.querySelectorAll('#bench .wire-g').length, title: document.getElementById('exp-title').textContent })`);
+await upload((ui) => /Distance: \d/.test(ui.serial));
+await sleep(1500);
+const s10a = await evaluate(`({ serial: document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-2), status: document.getElementById('status').textContent, warn: document.getElementById('bench-warn').hidden ? '' : document.getElementById('bench-warn').textContent })`);
+// move the object to 50 cm with the inspector slider and expect the reading to follow
+await evaluate(`(() => { const id = window.__mpmc.store.circuit.parts.find(p => p.kind === 'hc-sr04').id; window.__mpmc.store.select({ kind: 'part', id }); return 0; })()`);
+await sleep(300);
+const s10slider = await evaluate(`(() => { const r = document.querySelector('#inspector input[type=range]'); if (!r) return 'no slider'; r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); return r.value; })()`);
+await sleep(2500);
+const s10b = await evaluate(`document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-2)`);
+await screenshot('.tmp/smoke-module.png');
+await evaluate(`document.getElementById('btn-stop').click(); 0`);
+await sleep(300);
+const dist = (lines) => Number((/Distance: ([\d.]+) cm/.exec(lines.join(' ')) ?? [])[1]);
+console.log('scenario 10:', JSON.stringify({ ...s10wiring, serial: s10a.serial, status: s10a.status, warn: s10a.warn, slider: s10slider, after: s10b }));
+const checks10 = {
+  solutionPlaced: s10wiring.parts === 1 && s10wiring.wires === 4 && /HC-SR04/.test(s10wiring.title),
+  running: /loaded|running/i.test(s10a.status),
+  reads100: Math.abs(dist(s10a.serial) - 100) < 2,
+  noFloatingWarning: !/floating/.test(s10a.warn),
+  reads50: Math.abs(dist(s10b) - 50) < 2,
+};
+console.log('scenario 10 checks:', JSON.stringify(checks10));
+const ok10 = Object.values(checks10).every(Boolean);
 
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
@@ -530,8 +564,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

@@ -12,7 +12,7 @@ const resultsDir = (): string => join(app.getPath('userData'), 'exam-results');
 
 export function sanitizeConfig(c: unknown): ExamConfig {
   const o = (c ?? {}) as Partial<ExamConfig>;
-  const ids = Array.isArray(o.experimentIds) ? [...new Set(o.experimentIds.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))] : [];
+  const ids = Array.isArray(o.experimentIds) ? [...new Set(o.experimentIds.filter((n) => Number.isInteger(n) && n >= 1 && n <= 100 /* built-in experiments; student-made ones (101+) never enter an exam */))] : [];
   const experimentIds = ids.length ? ids.sort((a, b) => a - b) : DEFAULT_EXAM_CONFIG.experimentIds;
   const pick = Number.isInteger(o.pick) && o.pick! >= 0 ? Math.min(o.pick!, experimentIds.length) : DEFAULT_EXAM_CONFIG.pick;
   const minutes = Number.isFinite(o.minutes) && o.minutes! >= 1 ? Math.min(Math.round(o.minutes!), 600) : DEFAULT_EXAM_CONFIG.minutes;
