@@ -163,7 +163,7 @@ function pinPositions(board: BoardKind): Map<string, { x: number; y: number }> {
     x -= P / 2;
   }
   // bottom header(s): left-to-right
-  x = r.x + (board === 'nano' ? r.width - 24 - P * (b.bottom[0]!.pins.length - 1) : 70);
+  x = r.x + (board === 'nano' || board === 'promini' ? r.width - 24 - P * (b.bottom[0]!.pins.length - 1) : 70);
   const yb = r.y + r.height - 14;
   for (const g of b.bottom) {
     for (const name of g.pins) {

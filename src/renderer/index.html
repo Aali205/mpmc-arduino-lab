@@ -25,11 +25,13 @@
       <div class="top-actions">
         <label class="select-label">
           <span data-i18n="board"></span>
-          <select id="board-select">
+          <select id="board-select" hidden>
             <option value="mega">Arduino Mega 2560</option>
             <option value="uno">Arduino Uno</option>
             <option value="nano">Arduino Nano</option>
+            <option value="promini">Arduino Pro Mini</option>
           </select>
+          <button id="btn-board" class="ghost chooser-btn">Arduino Mega 2560 ▾</button>
         </label>
         <label class="check-label"><input id="sound" type="checkbox" checked /> <span data-i18n="sound"></span></label>
         <button id="btn-lang" class="ghost" data-i18n="langToggle"></button>

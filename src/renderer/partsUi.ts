@@ -6,7 +6,10 @@
 import { CATALOG, CATEGORY_LABELS } from '../circuit/catalog';
 import { PART_DEFS, type Part, type PartCategory, type PartDef, type PartParams } from '../circuit/parts';
 import { getLang, onLangChange, t, tm } from './i18n';
-import { renderPart } from './workbench/draw';
+import { LED_CSS, el, renderPart, renderStatic } from './workbench/draw';
+import { boardRect } from '../circuit/geometry';
+import type { BoardKind } from '../circuit/boards';
+import { choose, type ChoiceItem } from './chooser';
 import { legEndpoints } from '../circuit/parts';
 import { endpointXY } from '../circuit/geometry';
 import type { Workbench } from './workbench/workbench';
@@ -26,6 +29,8 @@ export function partThumbnail(def: PartDef, params: PartParams = {}): SVGSVGElem
   const fake: Part = { id: 'thumb', kind: def.kind, col: 20, row: def.defaultRow ?? 'c', rotation: 0, params: { value: 220, color: 'red', ...params } };
   const g = renderPart(fake, {}, 'mega');
   g.querySelector('title')?.remove();
+  g.removeAttribute('data-part');
+  g.classList.add('thumb-part');
   svg.appendChild(g);
   // fit the view to what was drawn (legs included)
   const legs = legEndpoints(fake)
@@ -49,80 +54,159 @@ export function partThumbnail(def: PartDef, params: PartParams = {}): SVGSVGElem
   return svg;
 }
 
-export function setupPicker(root: HTMLElement, host: PartsUiHost): void {
-  let category: PartCategory | 'all' = 'basic';
+const RECENT_KEY = 'mpmc.recentParts';
+const allDefs = (): PartDef[] => [...['resistor', 'led', 'button', 'pot', 'buzzer', 'ldr'].map((k) => PART_DEFS[k]!), ...CATALOG];
+
+function recentKinds(): string[] {
+  try {
+    const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as unknown;
+    return Array.isArray(r) ? r.filter((k): k is string => typeof k === 'string' && !!PART_DEFS[k]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberKind(kind: string): void {
+  const list = [kind, ...recentKinds().filter((k) => k !== kind)].slice(0, 10);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+}
+
+/** ask for each option of a part (resistor value, LED colour …) with a full-screen chooser */
+async function askOptions(def: PartDef): Promise<PartParams | null> {
+  const params: PartParams = {};
+  for (const o of def.options ?? []) {
+    const v = await choose<string | number>({
+      title: `${tm(def.label)} — ${tm(o.label)}`,
+      items: o.values.map((x) => ({
+        value: x.value,
+        label: x.label,
+        ...(o.key === 'color' ? { swatch: LED_CSS[x.value as keyof typeof LED_CSS] } : {}),
+        ...(o.key === 'value' ? { picture: partThumbnail(def, { value: Number(x.value) }) } : {}),
+      })),
+      ...(o.key === 'value' ? { current: 220 } : {}),
+    });
+    if (v === null) return null;
+    params[o.key] = v;
+  }
+  return params;
+}
+
+/** a picture of an Arduino board for the board chooser */
+export function boardThumbnail(kind: BoardKind): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'thumb board-thumb');
+  const layer = el('g');
+  svg.appendChild(layer);
+  renderStatic(layer, kind);
+  layer.querySelector('.breadboard')?.remove();
+  layer.querySelector('.rail-power')?.remove();
+  const r = boardRect(kind);
+  svg.setAttribute('viewBox', `${r.x - 16} ${r.y - 6} ${r.width + 32} ${r.height + 12}`);
+  return svg;
+}
+
+/** the full-screen parts gallery: pictures, categories, search */
+export async function openGallery(): Promise<{ kind: string; params: PartParams } | null> {
+  let category: PartCategory | 'all' = 'all';
   let query = '';
-  const tabs = document.createElement('div');
-  tabs.className = 'picker-tabs';
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.className = 'picker-search';
-  const grid = document.createElement('div');
-  grid.className = 'picker-grid';
-  root.replaceChildren(tabs, search, grid);
-
-  const allDefs = (): PartDef[] => [...['resistor', 'led', 'button', 'pot', 'buzzer', 'ldr'].map((k) => PART_DEFS[k]!), ...CATALOG];
-
-  const render = (): void => {
-    search.placeholder = t('searchParts');
-    tabs.replaceChildren(
-      ...(['all', ...CATEGORIES] as const).map((c) => {
-        const b = document.createElement('button');
-        b.className = 'tab small' + (c === category ? ' active' : '');
-        b.textContent = c === 'all' ? t('allParts') : tm(CATEGORY_LABELS[c]!);
-        b.addEventListener('click', () => {
-          category = c;
-          render();
-        });
-        return b;
-      }),
-    );
+  const toItems = (): ChoiceItem<string>[] => {
     const q = query.trim().toLowerCase();
-    const defs = allDefs().filter((d) => (category === 'all' || d.category === category) && (!q || d.label.en.toLowerCase().includes(q) || d.label.ar.includes(q) || d.kind.includes(q)));
-    grid.replaceChildren(
-      ...defs.map((d) => {
-        const item = document.createElement('div');
-        item.className = 'picker-item';
-        const b = document.createElement('button');
-        b.className = 'bin-item card-item';
-        b.dataset['kind'] = d.kind;
-        b.title = `${tm(d.label)} · ${d.label[getLang() === 'ar' ? 'en' : 'ar']}${d.hint ? `\n${tm(d.hint)}` : ''}`;
-        const pic = partThumbnail(d);
-        const cap = document.createElement('span');
-        cap.className = 'cap';
-        cap.textContent = tm(d.label);
-        b.append(pic, cap);
-        const selects: HTMLSelectElement[] = [];
-        for (const o of d.options ?? []) {
-          const s = document.createElement('select');
-          s.title = tm(o.label);
-          s.dataset['key'] = o.key;
-          for (const v of o.values) {
-            const opt = document.createElement('option');
-            opt.value = String(v.value);
-            opt.textContent = v.label;
-            s.appendChild(opt);
-          }
-          if (o.key === 'value') s.value = '220';
-          selects.push(s);
-        }
-        b.addEventListener('click', () => {
-          const params: PartParams = {};
-          for (const s of selects) {
-            const raw = s.value;
-            params[s.dataset['key']!] = /^\d+$/.test(raw) ? Number(raw) : raw;
-          }
-          host.beginPlace(d.kind, params);
-        });
-        item.append(b, ...selects);
-        return item;
-      }),
-    );
+    return allDefs()
+      .filter((d) => (category === 'all' || d.category === category) && (!q || d.label.en.toLowerCase().includes(q) || d.label.ar.includes(q) || d.kind.includes(q)))
+      .map((d) => ({ value: d.kind, label: tm(d.label), sub: d.label[getLang() === 'ar' ? 'en' : 'ar'], picture: partThumbnail(d) }));
   };
-  search.addEventListener('input', () => {
-    query = search.value;
-    render();
+  const kind = await choose<string>({
+    title: t('addPart'),
+    large: true,
+    items: toItems(),
+    header: (rerender) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'chooser-tools';
+      const tabs = document.createElement('div');
+      tabs.className = 'picker-tabs';
+      const drawTabs = (): void => {
+        tabs.replaceChildren(
+          ...(['all', ...CATEGORIES] as const).map((c) => {
+            const b = document.createElement('button');
+            b.className = 'tab' + (c === category ? ' active' : '');
+            b.textContent = c === 'all' ? t('allParts') : tm(CATEGORY_LABELS[c]!);
+            b.addEventListener('click', () => {
+              category = c;
+              drawTabs();
+              rerender(toItems());
+            });
+            return b;
+          }),
+        );
+      };
+      drawTabs();
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'picker-search';
+      search.placeholder = t('searchParts');
+      search.addEventListener('input', () => {
+        query = search.value;
+        rerender(toItems());
+      });
+      wrap.append(tabs, search);
+      return wrap;
+    },
   });
+  if (kind === null) return null;
+  const def = PART_DEFS[kind]!;
+  const params = await askOptions(def);
+  if (params === null) return null;
+  rememberKind(kind);
+  return { kind, params };
+}
+
+/** the bin strip: an "add part" button and the recently used parts */
+export function setupPicker(root: HTMLElement, host: PartsUiHost): void {
+  const render = (): void => {
+    const add = document.createElement('button');
+    add.className = 'bin-item card-item add-part';
+    add.id = 'btn-add-part';
+    const plus = document.createElement('span');
+    plus.className = 'plus';
+    plus.textContent = '+';
+    const cap = document.createElement('span');
+    cap.className = 'cap';
+    cap.textContent = t('addPart');
+    add.append(plus, cap);
+    add.addEventListener('click', () => {
+      void openGallery().then((r) => {
+        if (r) {
+          host.beginPlace(r.kind, r.params);
+          render();
+        }
+      });
+    });
+    const recents = recentKinds().map((k) => {
+      const d = PART_DEFS[k]!;
+      const b = document.createElement('button');
+      b.className = 'bin-item card-item';
+      b.dataset['kind'] = k;
+      b.title = `${tm(d.label)} · ${d.label[getLang() === 'ar' ? 'en' : 'ar']}`;
+      const cap2 = document.createElement('span');
+      cap2.className = 'cap';
+      cap2.textContent = tm(d.label);
+      b.append(partThumbnail(d), cap2);
+      b.addEventListener('click', () => {
+        void askOptions(d).then((params) => {
+          if (params) {
+            rememberKind(k);
+            host.beginPlace(k, params);
+            render();
+          }
+        });
+      });
+      return b;
+    });
+    const label = document.createElement('span');
+    label.className = 'hint recent-label';
+    label.textContent = recents.length ? t('recentParts') : '';
+    root.replaceChildren(add, label, ...recents);
+  };
   onLangChange(render);
   render();
 }

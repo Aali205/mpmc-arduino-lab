@@ -3,7 +3,7 @@
  * special-function pins and the header layout the renderer draws. The
  * emulator side (src/emulator) picks its CPU model from `mcu`.
  */
-export type BoardKind = 'mega' | 'uno' | 'nano';
+export type BoardKind = 'mega' | 'uno' | 'nano' | 'promini';
 export type Mcu = 'atmega2560' | 'atmega328p';
 
 export interface HeaderGroup {
@@ -112,10 +112,29 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     label: 'NANO',
     chip: 'ATmega328P',
   },
+  promini: {
+    kind: 'promini',
+    name: 'Arduino Pro Mini (5V)',
+    mcu: 'atmega328p',
+    fqbn: 'arduino:avr:pro:cpu=16MHzatmega328',
+    analogBase: 14,
+    analogCount: 8,
+    digitalCount: 14,
+    pwmPins: [3, 5, 6, 9, 10, 11],
+    aliases: { SDA: 'A4', SCL: 'A5' },
+    i2c: { sda: 18, scl: 19 },
+    spi: { sck: 13, mosi: 11, miso: 12, ss: 10 },
+    top: [{ group: 'digital', pins: ['D1', 'D0', 'RESET', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'] }],
+    bottom: [{ group: 'analog', pins: ['VIN', 'GND', 'RESET', '5V', 'A3', 'A2', 'A1', 'A0', 'D13', 'D12', 'D11', 'D10'] }],
+    width: 200,
+    height: 96,
+    label: 'PRO MINI',
+    chip: 'ATmega328P',
+  },
 };
 
 export const DEFAULT_BOARD: BoardKind = 'mega';
-export const BOARD_KINDS: readonly BoardKind[] = ['mega', 'uno', 'nano'];
+export const BOARD_KINDS: readonly BoardKind[] = ['mega', 'uno', 'nano', 'promini'];
 
 export function boardDef(kind: BoardKind | undefined): BoardDef {
   return BOARDS[kind ?? DEFAULT_BOARD];

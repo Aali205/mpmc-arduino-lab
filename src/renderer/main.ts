@@ -1,7 +1,7 @@
 // must come first: in a plain browser it installs window.mpmc before anything below uses it
 import { WEB_DEMO } from './webBridge';
 import '../circuit/catalog';
-import { BOARDS, BOARD_KINDS, boardDef, pinLabelOf, type BoardKind } from '../circuit/boards';
+import { BOARDS, BOARD_KINDS, boardDef, pinNameOf, type BoardKind } from '../circuit/boards';
 import { hasDrawnPin } from '../circuit/geometry';
 import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
 import { PART_DEFS, WIRE_COLORS, type Circuit, type PartParams } from '../circuit/parts';
@@ -16,7 +16,8 @@ import type { CompileResult, ExamConfig, ExamExperimentResult, ExamResult, MpmcB
 import type { BenchReport, FromWorker, ToWorker } from '../shared/simProtocol';
 import { BuzzerAudio } from './audio';
 import { createEditor, type Editor } from './editor';
-import { setupInspector, setupPicker } from './partsUi';
+import { boardThumbnail, setupInspector, setupPicker } from './partsUi';
+import { choose } from './chooser';
 import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
 import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
@@ -171,7 +172,7 @@ function renderSidebar(): void {
 /** the Arduino on the bench */
 const currentBoard = (): BoardKind => store.circuit.board ?? 'mega';
 function pinLabel(pin: number): string {
-  return pinLabelOf(pin, currentBoard());
+  return pinNameOf(pin, currentBoard());
 }
 /** experiment pins are written for the Mega (A0 = 54); map analog ones onto the bench board */
 function expPin(p: ExperimentPin): number {
@@ -299,6 +300,7 @@ function selectExperiment(id: number): void {
   editor.clearDiagnostics();
   store.replace(readCircuit(keyCircuit(id)));
   boardSelect.value = currentBoard();
+  renderBoardButton();
   rebuildPinCards();
   diagram.hidden = true;
   showCheck(null);
@@ -321,6 +323,23 @@ $('btn-zoom-out').addEventListener('click', () => wb.zoomBy(1 / 1.25));
 $('btn-zoom-fit').addEventListener('click', () => wb.zoomFit());
 $('btn-zoom-board').addEventListener('click', () => wb.zoomBoard());
 boardSelect.value = currentBoard();
+const btnBoard = $<HTMLButtonElement>('btn-board');
+const renderBoardButton = (): void => {
+  btnBoard.textContent = `${BOARDS[currentBoard()].name} ▾`;
+};
+renderBoardButton();
+btnBoard.addEventListener('click', () => {
+  void choose<BoardKind>({
+    title: t('chooseBoard'),
+    current: currentBoard(),
+    items: BOARD_KINDS.map((k) => ({ value: k, label: BOARDS[k].name, sub: `${BOARDS[k].chip} · ${BOARDS[k].digitalCount} I/O · ${BOARDS[k].analogCount} analog`, picture: boardThumbnail(k) })),
+  }).then((k) => {
+    if (k && k !== currentBoard()) {
+      boardSelect.value = k;
+      boardSelect.dispatchEvent(new Event('change'));
+    }
+  });
+});
 boardSelect.addEventListener('change', () => {
   const kind = boardSelect.value as BoardKind;
   if (!BOARD_KINDS.includes(kind)) return;
@@ -328,6 +347,7 @@ boardSelect.addEventListener('change', () => {
   store.setBoard(kind, (name) => hasDrawnPin(name, kind) || /^GND\d?$/.test(name));
   rebuildPinCards();
   renderCard();
+  renderBoardButton();
   setStatus(t('boardChanged', { b: BOARDS[kind].name }));
 });
 {

@@ -7,7 +7,7 @@
  *   - the module bus (sensors, displays, drivers) cycle by cycle.
  */
 import '../circuit/catalog';
-import { analogChannelOf, pinNameOf } from '../circuit/boards';
+import { analogChannelOf, pinNameOf, type BoardKind } from '../circuit/boards';
 import { Netlist } from '../circuit/netlist';
 import { DEFAULT_BENCH, type BenchState, type Circuit } from '../circuit/parts';
 import { evaluateBench, type PinActivity } from '../circuit/solver';
@@ -64,7 +64,7 @@ const post = (m: FromWorker): void => {
   (self as unknown as Worker).postMessage(m);
 };
 
-const boardKind = (): 'mega' | 'uno' | 'nano' => circuit.board ?? 'mega';
+const boardKind = (): BoardKind => circuit.board ?? 'mega';
 
 function flushSerial(): void {
   if (serialBuf.length) {

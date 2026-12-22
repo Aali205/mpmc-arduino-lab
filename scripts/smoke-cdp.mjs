@@ -153,13 +153,13 @@ const readBench = () =>
     warn: document.getElementById('bench-warn').hidden ? '' : document.getElementById('bench-warn').textContent,
     msgs: document.getElementById('wiring-msgs').textContent,
     msgsClass: document.getElementById('wiring-msgs').className,
-    leds: [...document.querySelectorAll('.part.led')].map(g => ({ id: g.dataset.part, glow: Number(g.querySelector('.led-glow').style.opacity), burned: g.classList.contains('burned') })),
-    parts: [...document.querySelectorAll('.part')].map(g => g.dataset.part),
+    leds: [...document.querySelectorAll('#bench .part.led')].map(g => ({ id: g.dataset.part, glow: Number(g.querySelector('.led-glow').style.opacity), burned: g.classList.contains('burned') })),
+    parts: [...document.querySelectorAll('#bench .part')].map(g => g.dataset.part),
     wires: document.querySelectorAll('.wire-g').length,
   })`);
 const pressCap = (down) =>
   evaluate(`(() => {
-    const cap = document.querySelector('[data-role="cap"]');
+    const cap = document.querySelector('#bench [data-role="cap"]');
     if (!cap) return 'no button';
     if (${down}) cap.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 0, clientY: 0 }));
     else window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));

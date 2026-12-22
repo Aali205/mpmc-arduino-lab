@@ -49,7 +49,7 @@ export class Uno328Board implements SimBoard {
   private lastReported = new Map<number, PinState>();
 
   constructor(readonly kind: BoardKind = 'uno') {
-    this.pins = kind === 'nano' ? NANO_PINS : UNO_PINS;
+    this.pins = kind === 'nano' || kind === 'promini' ? NANO_PINS : UNO_PINS;
     this.cpu = new CPU(new Uint16Array(ATMEGA328P.flashBytes / 2), ATMEGA328P.sramBytes);
     this.ports = {
       B: new AVRIOPort(this.cpu, portBConfig),

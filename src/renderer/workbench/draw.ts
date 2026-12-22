@@ -68,22 +68,23 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   // --- Arduino board
   const mega = el('g', { class: `mega board-${board}` });
   mega.append(el('rect', { x: R.x, y: R.y, width: R.width, height: R.height, rx: 8, class: 'mega-body' }));
-  if (board !== 'nano') {
+  const small = board === 'nano' || board === 'promini';
+  if (!small) {
     mega.append(el('rect', { x: R.x - 10, y: R.y + 30, width: 34, height: 40, class: 'mega-usb' }));
     mega.append(el('rect', { x: R.x - 10, y: R.y + R.height - 70, width: 34, height: 40, class: 'mega-jack' }));
-  } else {
+  } else if (board === 'nano') {
     mega.append(el('rect', { x: R.x - 8, y: R.y + R.height / 2 - 14, width: 26, height: 28, class: 'mega-usb' }));
   }
   const chipW = board === 'mega' ? 120 : board === 'uno' ? 90 : 46;
-  const chipH = board === 'nano' ? 30 : 56;
-  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : 100);
-  const chipY = R.y + R.height / 2 - chipH / 2 + (board === 'nano' ? 0 : 4);
+  const chipH = small ? 30 : 56;
+  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : board === 'nano' ? 100 : 80);
+  const chipY = R.y + R.height / 2 - chipH / 2 + (small ? 0 : 4);
   mega.append(el('rect', { x: chipX, y: chipY, width: chipW, height: chipH, rx: 3, class: 'mega-chip' }));
   mega.append(el('text', { x: chipX + chipW / 2, y: chipY + chipH / 2 + 4, class: 'mega-chip-label' }, b.chip));
-  mega.append(el('text', { x: R.x + (board === 'nano' ? 28 : 60), y: chipY + chipH / 2 + 4 + (board === 'nano' ? 0 : 36), class: 'mega-brand' }, b.label));
+  mega.append(el('text', { x: R.x + (small ? 24 : 60), y: chipY + chipH / 2 + 4 + (small ? 0 : 36), class: 'mega-brand' }, b.label));
   // on-board LED L (pin 13) and ON LED
-  const ledX = board === 'nano' ? R.x + 60 : R.x + R.width - 100;
-  const ledY = board === 'nano' ? R.y + R.height / 2 - 12 : R.y + 50;
+  const ledX = small ? R.x + 60 : R.x + R.width - 100;
+  const ledY = small ? R.y + R.height / 2 - 12 : R.y + 50;
   mega.append(el('circle', { cx: ledX, cy: ledY, r: 3.5, class: 'mega-led13', id: 'mega-led13' }));
   mega.append(el('text', { x: ledX + 8, y: ledY + 3, class: 'mega-tiny' }, 'L'));
   mega.append(el('circle', { cx: ledX, cy: ledY + 14, r: 3, class: 'mega-ledon' }));
