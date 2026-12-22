@@ -23,6 +23,12 @@ import { ssd1306 } from './modules/ssd1306';
 import { a4988, stepper } from './modules/stepper';
 import { tm1637 } from './modules/tm1637';
 import { passiveControlled } from './modules/passive';
+import { mpu6050 } from './modules/mpu6050';
+import { bmp180 } from './modules/bmp180';
+import { ds1307 } from './modules/ds1307';
+import { hx711 } from './modules/hx711';
+import { shift165 } from './modules/shift165';
+import { max7219 } from './modules/max7219';
 
 export const MODULES: Record<string, ModuleFactory> = {
   // passives with UI state: nothing to simulate, but the bus must own nothing for them
@@ -50,6 +56,12 @@ export const MODULES: Record<string, ModuleFactory> = {
   'neopixel-matrix': neopixel,
   tm1637,
   '74hc595': shift595,
+  '74hc165': shift165,
+  mpu6050,
+  bmp180,
+  ds1307,
+  hx711,
+  max7219,
   lcd1602: lcdHd44780(16, 2),
   lcd2004: lcdHd44780(20, 4),
   'lcd1602-i2c': lcdI2c(16, 2),

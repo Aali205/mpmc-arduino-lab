@@ -347,7 +347,7 @@ export function lintSketch(source: string): LintIssue[] {
   }
 
   // --- identifiers: typos, wrong case, undeclared, Serial members, aliases
-  const idRe = /[A-Za-z_]\w*/g;
+  const idRe = /(?<!\w)[A-Za-z_]\w*/g; // not the b/x of 0b1010 / 0xFF
   const pinModeSet = new Set<string>();
   for (const mm of code.matchAll(/\bpinMode\s*\(\s*([A-Za-z_]\w*|\d+)\s*,\s*OUTPUT\s*\)/g)) pinModeSet.add(mm[1]!);
   const hasSerialBegin = /\bSerial\.begin\s*\(/.test(code);
@@ -585,14 +585,21 @@ export function lintSketch(source: string): LintIssue[] {
 
   // --- missing semicolons (conservative)
   let parenDepth = 0;
+  /** brace stack: true for an initializer / argument list brace ("= {", ", {", "( {", "{ {"), false for a block */
+  const braceKinds: boolean[] = [];
+  let prevSig = '';
   for (const [li, ln] of lines.entries()) {
     const startDepth = parenDepth;
+    const inInitializer = braceKinds.includes(true);
     for (const ch of ln) {
       if (ch === '(') parenDepth++;
       else if (ch === ')') parenDepth--;
+      else if (ch === '{') braceKinds.push(/[=,({\[]/.test(prevSig));
+      else if (ch === '}') braceKinds.pop();
+      if (!/\s/.test(ch)) prevSig = ch;
     }
     const t = ln.trim();
-    if (!t || startDepth > 0 || parenDepth !== 0) continue;
+    if (!t || startDepth > 0 || parenDepth !== 0 || inInitializer) continue;
     if (/^#/.test(t)) continue;
     if (/[;{}:,(]$/.test(t)) continue;
     if (/[+\-*/%=<>&|!?.^]$/.test(t)) continue;

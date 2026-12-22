@@ -4,6 +4,9 @@
  * the Arduino names used on the bench.
  */
 import { el } from './workbench/draw';
+import { EXPECTED } from '../experiments/wiring';
+import { PART_DEFS } from '../circuit/parts';
+import { getLang } from './i18n';
 
 type G = SVGGElement;
 
@@ -233,9 +236,89 @@ export function renderSchematic(experimentId: number): SVGSVGElement {
       break;
     }
     default:
-      text(g, 230, 115, `No diagram for experiment ${experimentId}`);
+      genericDiagram(svg, g, experimentId);
   }
   return svg;
+}
+
+/**
+ * Block diagram built from the experiment's expected wiring: the board pins
+ * on the left, every part as a box with its legs on the right, a line for
+ * each connection (leg-on-pin and series constraints).
+ */
+function genericDiagram(svg: SVGSVGElement, g: G, experimentId: number): void {
+  const spec = EXPECTED[experimentId];
+  if (!spec) {
+    text(g, 230, 115, `No diagram for experiment ${experimentId}`);
+    return;
+  }
+  const lang = getLang();
+  const pinsUsed = new Set<string>();
+  const links: { from: string; to: string; label?: string }[] = [];
+  for (const c of spec.constraints) {
+    if (c.type === 'leg-on-pin') {
+      links.push({ from: c.pin, to: c.leg });
+      if (c.pin.startsWith('pin:')) pinsUsed.add(c.pin.slice(4));
+    } else if (c.type === 'series') {
+      const chain = [c.from, ...c.parts.map((p) => `${p.key}.*`), c.to];
+      for (let i = 0; i + 1 < chain.length; i++) links.push({ from: chain[i]!, to: chain[i + 1]! });
+      for (const t of [c.from, c.to]) if (t.startsWith('pin:')) pinsUsed.add(t.slice(4));
+    } else if (c.type === 'switch') {
+      links.push({ from: c.a, to: `${c.key}.*` });
+      for (const b of c.b) links.push({ from: b, to: `${c.key}.*` });
+      for (const t of [c.a, ...c.b]) if (t.startsWith('pin:')) pinsUsed.add(t.slice(4));
+    } else if (c.type === 'pot') {
+      links.push({ from: c.ends[0], to: `${c.key}.end1` }, { from: c.ends[1], to: `${c.key}.end2` }, { from: c.wiper, to: `${c.key}.wiper` });
+      for (const t of [...c.ends, c.wiper]) if (t.startsWith('pin:')) pinsUsed.add(t.slice(4));
+    } else if (c.type === 'polar') {
+      links.push({ from: c.plus, to: `${c.key}.${c.plusLeg}` }, { from: c.minus, to: `${c.key}.${c.minusLeg}` });
+      for (const t of [c.plus, c.minus]) if (t.startsWith('pin:')) pinsUsed.add(t.slice(4));
+    }
+  }
+  const pins = [...pinsUsed].sort((a, b) => (a === '5V' ? -1 : b === '5V' ? 1 : a === 'GND' ? 1 : b === 'GND' ? -1 : a.localeCompare(b, undefined, { numeric: true })));
+  const rowH = 16;
+  const pinPos = new Map<string, { x: number; y: number }>();
+  const boardH = Math.max(60, pins.length * rowH + 20);
+  g.append(el('rect', { x: 10, y: 20, width: 70, height: boardH, rx: 6, class: 'sch-board' }));
+  text(g, 45, 36, 'Arduino', 'sch-pin');
+  pins.forEach((p, i) => {
+    const y = 50 + i * rowH;
+    pinPos.set(`pin:${p}`, { x: 80, y });
+    text(g, 76, y + 3, p.replace(/^D/, ''), 'sch-pin', 'end');
+    stroke(g, `M 80 ${y} l 14 0`);
+  });
+  // parts as boxes, stacked on the right
+  const legPos = new Map<string, { x: number; y: number }>();
+  let y = 20;
+  const boxX = 230;
+  for (const part of spec.parts) {
+    const def = PART_DEFS[part.kind];
+    const legs = def?.module ? def.legs.map((l) => l.name) : part.kind === 'led' ? ['anode', 'cathode'] : part.kind === 'resistor' ? ['1', '2'] : (def?.legs.map((l) => l.name) ?? []);
+    const usedLegs = legs.filter((l) => links.some((k) => k.to === `${part.key}.${l}` || k.from === `${part.key}.${l}`));
+    const shown = usedLegs.length ? usedLegs : legs.slice(0, 1);
+    const h = Math.max(24, shown.length * 13 + 14);
+    g.append(el('rect', { x: boxX, y, width: 180, height: h, rx: 4, class: 'sch-box' }));
+    text(g, boxX + 90, y + 11, part.label[lang], 'sch-label');
+    shown.forEach((l, i) => {
+      const ly = y + 20 + i * 13;
+      legPos.set(`${part.key}.${l}`, { x: boxX, y: ly });
+      stroke(g, `M ${boxX} ${ly} l -10 0`);
+      text(g, boxX + 4, ly + 3, l, 'sch-pin', 'start');
+    });
+    legPos.set(`${part.key}.*`, { x: boxX, y: y + h / 2 });
+    y += h + 8;
+  }
+  const at = (t: string): { x: number; y: number } | undefined => pinPos.get(t) ?? legPos.get(t) ?? legPos.get(`${t.split('.')[0]}.*`);
+  for (const k of links) {
+    const a = at(k.from);
+    const b = at(k.to);
+    if (!a || !b) continue;
+    const ax = a.x === 80 ? 94 : a.x - 10;
+    const bx = b.x === 80 ? 94 : b.x - 10;
+    const midX = 160;
+    stroke(g, `M ${ax} ${a.y} L ${midX} ${a.y} L ${midX} ${b.y} L ${bx} ${b.y}`);
+  }
+  svg.setAttribute('viewBox', `0 0 460 ${Math.max(230, y + 10, boardH + 40)}`);
 }
 
 // the unused horizontal helper variants are kept for other families

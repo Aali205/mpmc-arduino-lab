@@ -43,6 +43,25 @@ four steps: read the circuit diagram, wire the parts on the breadboard and
 - A green ✓ in the sidebar marks an experiment whose wiring check passed and
   whose sketch ran.
 
+## 3a. Boards, parts and the bench
+
+The board button in the top bar switches between the Arduino Mega 2560, Uno,
+Nano and Pro Mini. The bench holds a full-size breadboard: zoom with the mouse
+wheel, pan by dragging the empty background, `0` fits everything again.
+
+**Add a part** opens a full-screen gallery with a picture of every sensor,
+display, motor driver and passive part, grouped by category with a search box.
+Click a part, pick its options (resistor value, LED colour …) in the full-screen
+chooser, then click a breadboard hole to place it. Every list in the app works
+this way: pick an item or close with ✕.
+
+When a module (sensor, display, driver) is selected, the inspector under the
+bench shows its controls: temperature and humidity of the DHT22, distance of the
+HC-SR04, motion for the PIR, weight on the HX711, acceleration of the MPU6050,
+the card on the RFID reader, the phone terminal of the HC-05 Bluetooth module,
+and so on. Keypads, switches, the encoder, the joystick and the IR remote are
+operated directly on the drawing.
+
 ## 3b. The editor checks the code while typing
 
 Common mistakes are underlined in red before any compile: a misspelt or
@@ -144,6 +163,23 @@ in `sketches/solutions/` are built into it; edit one and rebuild to change it.
 - اضغط **الزر** بزر الشاشة أو بمفتاح المسافة؛ اسحب مقبض المقاومة المتغيرة؛
   استعمل منزلق *إضاءة الغرفة* في تجربة المقاومة الضوئية.
 - علامة ✓ الخضراء في القائمة الجانبية تعني أن فحص التوصيل نجح وأن الكود اشتغل.
+
+## ٣أ. اللوحات والقطع ولوحة التجارب
+
+زر اللوحة في الشريط العلوي يبدّل بين Arduino Mega 2560 وUno وNano وPro Mini.
+لوحة التجارب بالحجم الكامل: التكبير بعجلة الفأرة، والتحريك بسحب الخلفية الفارغة،
+والمفتاح `0` يعيد العرض كاملاً.
+
+زر **إضافة قطعة** يفتح معرضاً بملء الشاشة فيه صورة لكل حساس وشاشة ومشغّل محرك
+وقطعة أساسية، مصنّفة مع مربع بحث. انقر القطعة، اختر خياراتها (قيمة المقاومة، لون
+الليد…) من النافذة الكاملة، ثم انقر ثقباً في لوحة التجارب لوضعها. كل القوائم في
+التطبيق تعمل هكذا: اختر عنصراً أو أغلق بـ ✕.
+
+عند اختيار وحدة (حساس أو شاشة أو مشغّل) تظهر تحت لوحة التجارب لوحة التحكم
+الخاصة بها: حرارة ورطوبة DHT22، مسافة HC-SR04، الحركة لحساس PIR، الوزن على
+HX711، تسارع MPU6050، البطاقة على قارئ RFID، طرفية الهاتف لوحدة البلوتوث HC-05،
+وهكذا. لوحات المفاتيح والمفاتيح والمشفّر وعصا التحكم والريموت تُستعمل مباشرة
+على الرسم.
 
 ## ٣ب. المحرر يفحص الكود أثناء الكتابة
 

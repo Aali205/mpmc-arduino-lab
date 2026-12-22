@@ -39,6 +39,37 @@ app. The **Solution** button places the reference wiring on the breadboard and
 loads the solution code, for everyone, except during an exam. There is no
 teacher passcode.
 
+## The full lab (0.6): boards, parts, zoom
+
+- **Boards:** Arduino Mega 2560, Uno, Nano and Pro Mini (all emulated with
+  avr8js; the compiler is told the board's FQBN). Pick one with the board
+  button in the top bar; pins that do not exist on the new board lose their
+  wires. ESP32, Pico, STM32, Leonardo and Due cannot be emulated offline with
+  free software, so they are not offered.
+- **Bench:** full-size breadboard (63 columns). Mouse wheel zooms, dragging
+  the background pans, `+` `−` `0` keys and the Fit / Breadboard buttons.
+- **Parts:** the "Add a part" button opens a full-screen gallery with a picture
+  of every part, category tabs and search (`src/circuit/catalog.ts`, ~55
+  kinds modelled on the Wokwi list). Every list in the app is a full-screen
+  chooser rather than a drop-down. Recently used parts stay in the bin.
+- **Modules** (sensors, displays, drivers) are simulated cycle by cycle in
+  `src/sim/` through a digital/analog bus between the emulator and each
+  behaviour (`src/sim/modules/*`, contract in `docs/MODULE_CONTRACT.md`):
+  DHT22, HC-SR04, DS18B20 (1-Wire), PIR, gas/flame/sound, NTC, MPU6050,
+  BMP180, HX711, DS1307, KY-040 encoder, joystick, 4×4 keypad, IR remote,
+  RC522 RFID, servo, stepper, A4988, relay, NeoPixel strip/ring/matrix,
+  TM1637, MAX7219, 74HC595/165, LCD 16×2 / 20×4 (parallel and I2C),
+  SSD1306 / SH1107 OLED, Nokia 5110, ILI9341 TFT, microSD, HC-05 Bluetooth
+  (with a phone terminal in the inspector), logic gates, clock generator,
+  plus the passives: RGB LED, bar graph, 7-segment, slide/tilt/DIP switches,
+  slide pot.
+- **Inspector:** selecting a module shows its sliders and toggles
+  (temperature, distance, weight, acceleration, card on the reader …) and,
+  for the HC-05, the phone terminal.
+- **Experiments 11–18** use the new parts without any extra library:
+  ultrasonic distance, PIR alarm, relay lamp, RGB colours, 7-segment
+  counter, 74HC595 LEDs, joystick, keypad lock.
+
 ## Live error checking in the editor
 
 While the student types, `src/lint/sketchLint.ts` checks the sketch (no

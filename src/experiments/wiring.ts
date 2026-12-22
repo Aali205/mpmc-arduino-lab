@@ -62,6 +62,12 @@ const potAndLed: ExpectedCircuit = {
   ],
 };
 
+/** a module's power legs and signal legs on named pins */
+const mod = (key: string, kind: string, label: Msg, legs: Record<string, string>): { part: ExpectedPart; constraints: Constraint[] } => ({
+  part: { key, kind, label },
+  constraints: Object.entries(legs).map(([leg, pin]) => ({ type: 'leg-on-pin', leg: `${key}.${leg}`, pin: `pin:${pin}`, what: m(`${label.en} ${leg}`, `${label.ar} ${leg}`) })),
+});
+
 export const EXPECTED: Record<number, ExpectedCircuit> = {
   1: ledOn13,
   2: buttonAndLed,
@@ -89,6 +95,65 @@ export const EXPECTED: Record<number, ExpectedCircuit> = {
       ledChain('D10', 'rG', 'ledG', m('green LED on pin 10', 'الليد الأخضر على الرجل 10')),
     ],
   },
+  11: (() => {
+    const u = mod('u', 'hc-sr04', m('HC-SR04', 'حساس HC-SR04'), { VCC: '5V', GND: 'GND', TRIG: 'D9', ECHO: 'D8' });
+    return { parts: [u.part], constraints: u.constraints };
+  })(),
+  12: (() => {
+    const p = mod('pir', 'pir', m('PIR sensor', 'حساس PIR'), { VCC: '5V', GND: 'GND', OUT: 'D2' });
+    return {
+      parts: [p.part, { key: 'buz', kind: 'buzzer', label: m('buzzer', 'البازر') }],
+      constraints: [...p.constraints, { type: 'polar', key: 'buz', plusLeg: '+', minusLeg: '-', plus: 'pin:D9', minus: 'pin:GND', what: m('buzzer', 'البازر') }],
+    };
+  })(),
+  13: (() => {
+    const r = mod('relay', 'relay-module', m('relay module', 'وحدة الريليه'), { VCC: '5V', GND: 'GND', IN: 'D7', COM: '5V' });
+    return {
+      parts: [r.part, ...buttonParts, ...ledParts('D13')],
+      constraints: [
+        ...r.constraints,
+        ...buttonConstraints('D8'),
+        { type: 'series', from: 'relay.NO', to: 'pin:GND', parts: [{ key: 'r' }, { key: 'led', from: 'anode', to: 'cathode' }], what: m('lamp on the relay NO contact', 'المصباح على تلامس NO للريليه') },
+      ],
+    };
+  })(),
+  14: {
+    parts: [
+      { key: 'rgb', kind: 'rgb-led', label: m('RGB LED', 'ليد RGB') },
+      resistor('rR', LED_R, m('220Ω for red', 'مقاومة 220Ω للأحمر')),
+      resistor('rG', LED_R, m('220Ω for green', 'مقاومة 220Ω للأخضر')),
+      resistor('rB', LED_R, m('220Ω for blue', 'مقاومة 220Ω للأزرق')),
+    ],
+    constraints: [
+      { type: 'leg-on-pin', leg: 'rgb.COM', pin: 'pin:GND', what: m('RGB LED common cathode', 'الكاثود المشترك لليد RGB') },
+      { type: 'series', from: 'pin:D9', to: 'rgb.R', parts: [{ key: 'rR' }], what: m('red channel', 'قناة الأحمر') },
+      { type: 'series', from: 'pin:D10', to: 'rgb.G', parts: [{ key: 'rG' }], what: m('green channel', 'قناة الأخضر') },
+      { type: 'series', from: 'pin:D11', to: 'rgb.B', parts: [{ key: 'rB' }], what: m('blue channel', 'قناة الأزرق') },
+    ],
+  },
+  15: {
+    parts: [{ key: 'seg', kind: '7seg', label: m('7-segment display', 'شاشة 7 قطع') }, ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((sg) => resistor(`r${sg}`, LED_R, m(`220Ω for segment ${sg}`, `مقاومة 220Ω للقطعة ${sg}`)))],
+    constraints: [
+      { type: 'leg-on-pin', leg: 'seg.COM', pin: 'pin:GND', what: m('display common cathode', 'الكاثود المشترك للشاشة') },
+      ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((sg, i): Constraint => ({ type: 'series', from: `pin:D${2 + i}`, to: `seg.${sg}`, parts: [{ key: `r${sg}` }], what: m(`segment ${sg}`, `القطعة ${sg}`) })),
+    ],
+  },
+  16: (() => {
+    const sr = mod('sr', '74hc595', m('74HC595', 'مسجل 74HC595'), { VCC: '5V', GND: 'GND', MR: '5V', OE: 'GND', DS: 'D11', SHCP: 'D12', STCP: 'D8' });
+    const outs = ['QA', 'QB', 'QC', 'QD'];
+    return {
+      parts: [sr.part, ...outs.flatMap((q, i) => [resistor(`r${i}`, LED_R, m(`220Ω for ${q}`, `مقاومة 220Ω لـ ${q}`)), led(`led${i}`, m(`LED on ${q}`, `الليد على ${q}`))])],
+      constraints: [...sr.constraints, ...outs.map((q, i): Constraint => ({ type: 'series', from: `sr.${q}`, to: 'pin:GND', parts: [{ key: `r${i}` }, { key: `led${i}`, from: 'anode', to: 'cathode' }], what: m(`LED on ${q}`, `الليد على ${q}`) }))],
+    };
+  })(),
+  17: (() => {
+    const j = mod('joy', 'joystick', m('joystick', 'عصا التحكم'), { '+5V': '5V', GND: 'GND', VRx: 'A0', VRy: 'A1', SW: 'D2' });
+    return { parts: [j.part], constraints: j.constraints };
+  })(),
+  18: (() => {
+    const k = mod('kp', 'keypad', m('keypad', 'لوحة المفاتيح'), { R1: 'D2', R2: 'D3', R3: 'D4', R4: 'D5', C1: 'D6', C2: 'D7', C3: 'D8', C4: 'D9' });
+    return { parts: [k.part, ...ledParts('D13')], constraints: [...k.constraints, ledChain('D13', 'r', 'led', m('LED on pin 13', 'الليد على الرجل 13'))] };
+  })(),
   10: {
     parts: [
       { key: 'ldr', kind: 'ldr', label: m('LDR', 'المقاومة الضوئية') },
@@ -182,6 +247,94 @@ function build(id_: number): Circuit {
       parts.push(part('resistor', 15, 'd', { value: 10000 }));
       wires.push(wire(hole(18, 'e'), rail('T-', 10), 'black'));
       break;
+    case 11: {
+      // HC-SR04 on row a, cols 20-23: VCC TRIG ECHO GND
+      parts.push(part('hc-sr04', 20, 'a'));
+      wires.push(wire(hole(20, 'b'), rail('T+', 15), 'red'), wire(hole(23, 'b'), rail('T-', 15), 'black'), wire(hole(21, 'c'), pin('D9'), 'orange'), wire(hole(22, 'c'), pin('D8'), 'green'));
+      break;
+    }
+    case 12: {
+      parts.push(part('pir', 20, 'a'));
+      wires.push(wire(hole(22, 'b'), rail('T+', 15), 'red'), wire(hole(20, 'b'), rail('T-', 15), 'black'), wire(hole(21, 'c'), pin('D2'), 'green'));
+      parts.push(part('buzzer', 30, 'c'));
+      wires.push(wire(hole(30, 'a'), pin('D9'), 'purple'), wire(hole(31, 'a'), rail('T-', 20), 'black'));
+      break;
+    }
+    case 13: {
+      // relay module cols 20-25: VCC GND IN COM NO NC
+      parts.push(part('relay-module', 20, 'a'));
+      wires.push(wire(hole(20, 'b'), rail('T+', 15), 'red'), wire(hole(21, 'b'), rail('T-', 15), 'black'), wire(hole(22, 'c'), pin('D7'), 'orange'), wire(hole(23, 'b'), rail('T+', 16), 'red'));
+      // lamp: NO (col 24) → resistor cols 24..27 row c → LED anode 27 cathode 28 → GND
+      parts.push(part('resistor', 24, 'c', { value: 220 }), part('led', 27, 'd', { color: 'yellow' }));
+      wires.push(wire(hole(28, 'e'), rail('T-', 20), 'black'));
+      buttonAt(40, 'D8');
+      break;
+    }
+    case 14: {
+      // RGB LED cols 20-23 row d: R COM G B. Each colour leg runs by wire to a resistor on a free strip, then to its PWM pin.
+      parts.push(part('rgb-led', 20, 'd'));
+      wires.push(wire(hole(21, 'e'), rail('T-', 15), 'black'));
+      const ch: [number, string, number][] = [[20, 'D9', 30], [22, 'D10', 35], [23, 'D11', 40]];
+      for (const [col, pn, rc] of ch) {
+        parts.push(part('resistor', rc, 'b', { value: 220 }));
+        wires.push(wire(hole(col, 'a'), hole(rc, 'a'), 'yellow'), wire(hole(rc + 3, 'a'), pin(pn), 'orange'));
+      }
+      break;
+    }
+    case 15: {
+      parts.push(part('7seg', 20, 'e'));
+      // top row legs: g f COM a b at cols 20..24 (rows a-e strips) ; bottom: e d COM2 c dp at cols 20..24 (rows f-j)
+      wires.push(wire(hole(22, 'a'), rail('T-', 15), 'black'));
+      const top: [string, number][] = [['g', 20], ['f', 21], ['a', 23], ['b', 24]];
+      const pinsOf: Record<string, string> = { a: 'D2', b: 'D3', c: 'D4', d: 'D5', e: 'D6', f: 'D7', g: 'D8' };
+      let rc = 30;
+      for (const [sg, col] of top) {
+        parts.push(part('resistor', rc, 'b', { value: 220 }));
+        wires.push(wire(hole(col, 'a'), hole(rc, 'a'), 'yellow'), wire(hole(rc + 3, 'a'), pin(pinsOf[sg]!), 'orange'));
+        rc += 5;
+      }
+      const bottom: [string, number][] = [['e', 20], ['d', 21], ['c', 23]];
+      rc = 30;
+      for (const [sg, col] of bottom) {
+        parts.push(part('resistor', rc, 'h', { value: 220 }));
+        wires.push(wire(hole(col, 'j'), hole(rc, 'j'), 'yellow'), wire(hole(rc + 3, 'j'), pin(pinsOf[sg]!), 'orange'));
+        rc += 5;
+      }
+      break;
+    }
+    case 16: {
+      // 74HC595 straddling the gap at cols 20..27 (top: QB QC QD QE QF QG QH GND; bottom: VCC QA DS OE STCP SHCP MR QH')
+      parts.push(part('74hc595', 20, 'e'));
+      wires.push(
+        wire(hole(27, 'a'), rail('T-', 20), 'black'), // GND
+        wire(hole(20, 'j'), rail('B+', 15), 'red'), // VCC
+        wire(hole(26, 'j'), rail('B+', 16), 'red'), // MR high
+        wire(hole(23, 'j'), rail('B-', 15), 'black'), // OE low
+        wire(hole(22, 'i'), pin('D11'), 'green'), // DS
+        wire(hole(25, 'i'), pin('D12'), 'blue'), // SHCP
+        wire(hole(24, 'i'), pin('D8'), 'orange'), // STCP
+      );
+      // LEDs on QA (21 bottom), QB QC QD (20 21 22 top)
+      const outs: [number, 'a' | 'j'][] = [[21, 'j'], [20, 'a'], [21, 'a'], [22, 'a']];
+      let c = 35;
+      outs.forEach(([col, row], i) => {
+        parts.push(part('resistor', c, 'b', { value: 220 }), part('led', c + 3, 'd', { color: 'red' }));
+        wires.push(wire(hole(col, row), hole(c, 'a'), i === 0 ? 'yellow' : 'orange'), wire(hole(c + 4, 'e'), rail('T-', 25 + i), 'black'));
+        c += 6;
+      });
+      break;
+    }
+    case 17: {
+      parts.push(part('joystick', 20, 'a')); // GND +5V VRx VRy SW
+      wires.push(wire(hole(20, 'b'), rail('T-', 15), 'black'), wire(hole(21, 'b'), rail('T+', 15), 'red'), wire(hole(22, 'c'), pin('A0'), 'blue'), wire(hole(23, 'c'), pin('A1'), 'green'), wire(hole(24, 'c'), pin('D2'), 'yellow'));
+      break;
+    }
+    case 18: {
+      parts.push(part('keypad', 20, 'f')); // R1..R4 C1..C4 at cols 20..27
+      ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'].forEach((pn, i) => wires.push(wire(hole(20 + i, 'g'), pin(pn), i < 4 ? 'orange' : 'green')));
+      add(ledBlock('D13', 40));
+      break;
+    }
     default:
       throw new Error(`no ideal wiring for experiment ${id_}`);
   }

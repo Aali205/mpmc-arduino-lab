@@ -9,7 +9,10 @@
 import '../circuit/catalog';
 import { analogChannelOf, pinNameOf, type BoardKind } from '../circuit/boards';
 import { Netlist } from '../circuit/netlist';
-import { DEFAULT_BENCH, type BenchState, type Circuit } from '../circuit/parts';
+import { DEFAULT_BENCH, PART_DEFS, legEndpoints, type BenchState, type Circuit } from '../circuit/parts';
+import { nodeIdOf } from '../circuit/geometry';
+import { MODULES } from '../sim/registry';
+import { PASSIVE_KINDS } from '../sim/modules/passive';
 import { evaluateBench, type PinActivity } from '../circuit/solver';
 import { createBoard } from '../emulator/board';
 import { PinMonitor } from '../emulator/pinMonitor';
@@ -46,6 +49,8 @@ let circuit: Circuit = { parts: [], wires: [] };
 let bench: BenchState = { ...DEFAULT_BENCH };
 let netlist = new Netlist(circuit);
 let circuitPins: number[] = [];
+/** pins on nets that belong to module legs (digital lines the bus will own once a program runs) */
+let modulePins = new Set<number>();
 /** pseudo-random level of floating inputs (changes every so often, like a real floating pin) */
 const floatLevel = new Map<number, boolean>();
 
@@ -112,6 +117,15 @@ function setCircuit(c: Circuit): void {
   circuit = c;
   netlist = new Netlist(circuit);
   circuitPins = [...new Set(netlist.nets.flatMap((n) => netlist.arduinoPinsOn(n.id)))];
+  modulePins = new Set();
+  for (const p of circuit.parts) {
+    if (!MODULES[p.kind] || PASSIVE_KINDS.has(p.kind)) continue;
+    const passive = PART_DEFS[p.kind]?.module?.passiveLegs ?? [];
+    for (const l of legEndpoints(p)) {
+      if (!l.endpoint || passive.includes(l.name)) continue;
+      for (const pin of netlist.arduinoPinsOn(netlist.netOf(nodeIdOf(l.endpoint, netlist.board)))) modulePins.add(pin);
+    }
+  }
   if (boardChanged && board) {
     // a different chip: the program must be uploaded again
     running = false;
@@ -194,7 +208,9 @@ function evaluate(report: boolean): void {
   if (report) {
     const inputs = [...ev.inputs].map(([pin, v]) => {
       const owned = bus?.inputOf(pin);
-      return owned ? { pin, volts: owned.volts, floating: owned.floating } : { pin, volts: v.volts, floating: v.floating };
+      if (owned) return { pin, volts: owned.volts, floating: owned.floating };
+      // a module line without a running program: not floating, just idle
+      return { pin, volts: v.volts, floating: modulePins.has(pin) ? false : v.floating };
     });
     const r: BenchReport = {
       leds: Object.fromEntries(ev.ledBrightness),

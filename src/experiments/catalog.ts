@@ -1,5 +1,5 @@
 /**
- * The 10 course experiments: identity, pins and the expected ideal wiring.
+ * The course experiments (10 classic ones + the module experiments): identity, pins and the expected ideal wiring.
  * Solution sketches live in sketches/solutions/ for now (plain text until
  * Milestone 5 encrypts them). Titles follow the user's prototype.
  */
@@ -167,6 +167,133 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { pin: 13, role: 'LED' },
     ],
     solutionFile: '10-ldr-night-light.ino',
+  },
+  {
+    id: 11,
+    slug: 'ultrasonic-distance',
+    title: { en: 'Ultrasonic distance (HC-SR04)', ar: 'قياس المسافة بالموجات فوق الصوتية' },
+    description: { en: 'Measure the distance to an object with the HC-SR04 and print it in cm on the Serial monitor.', ar: 'قِس المسافة إلى جسم بحساس HC-SR04 واطبعها بالسنتيمتر على شاشة Serial.' },
+    wiring: { en: 'HC-SR04: VCC → 5V, GND → GND, TRIG → pin 9, ECHO → pin 8.', ar: 'HC-SR04: ‏VCC ← 5V، ‏GND ← GND، ‏TRIG ← الرجل 9، ‏ECHO ← الرجل 8.' },
+    partsList: { en: '1 HC-SR04, 4 wires', ar: 'حساس HC-SR04، 4 أسلاك' },
+    parts: ['hc-sr04'],
+    pins: [
+      { pin: 9, role: 'TRIG' },
+      { pin: 8, role: 'ECHO', input: true },
+    ],
+    solutionFile: '11-ultrasonic-distance.ino',
+  },
+  {
+    id: 12,
+    slug: 'motion-alarm',
+    title: { en: 'Motion alarm (PIR + buzzer)', ar: 'إنذار حركة (PIR + بازر)' },
+    description: { en: 'Sound the buzzer while the PIR sensor detects motion.', ar: 'شغّل البازر أثناء اكتشاف حساس PIR للحركة.' },
+    wiring: { en: 'PIR: VCC → 5V, GND → GND, OUT → pin 2. Buzzer: + → pin 9, − → GND.', ar: 'PIR: ‏VCC ← 5V، ‏GND ← GND، ‏OUT ← الرجل 2. البازر: + ← الرجل 9، − ← GND.' },
+    partsList: { en: '1 PIR sensor, 1 buzzer, 5 wires', ar: 'حساس PIR، بازر، 5 أسلاك' },
+    parts: ['pir', 'buzzer'],
+    pins: [
+      { pin: 2, role: 'PIR OUT', input: true },
+      { pin: 9, role: 'buzzer' },
+    ],
+    solutionFile: '12-motion-alarm.ino',
+  },
+  {
+    id: 13,
+    slug: 'relay-lamp',
+    title: { en: 'Relay controls a lamp', ar: 'الريليه يتحكم بمصباح' },
+    description: { en: 'One press of the button toggles the relay; the LED "lamp" is powered through the relay contacts.', ar: 'ضغطة واحدة على الزر تبدّل حالة الريليه؛ الليد "المصباح" يتغذى عبر تلامسات الريليه.' },
+    wiring: {
+      en: 'Relay: VCC → 5V, GND → GND, IN → pin 7, COM → 5V, NO → 220 Ω → LED → GND. Button on pin 8 with a 10 kΩ pull-down.',
+      ar: 'الريليه: ‏VCC ← 5V، ‏GND ← GND، ‏IN ← الرجل 7، ‏COM ← 5V، ‏NO ← 220Ω ← ليد ← GND. الزر على الرجل 8 مع مقاومة سحب 10kΩ.',
+    },
+    partsList: { en: '1 relay module, 1 button, 1 LED, 220 Ω + 10 kΩ', ar: 'وحدة ريليه، زر، ليد، مقاومتان 220Ω و10kΩ' },
+    parts: ['relay-module', 'button', 'led'],
+    pins: [
+      { pin: 8, role: 'button', input: true },
+      { pin: 7, role: 'relay IN' },
+    ],
+    solutionFile: '13-relay-lamp.ino',
+  },
+  {
+    id: 14,
+    slug: 'rgb-colours',
+    title: { en: 'RGB LED colours', ar: 'ألوان الليد RGB' },
+    description: { en: 'Mix red, green and blue with analogWrite() to show seven colours in turn.', ar: 'امزج الأحمر والأخضر والأزرق بـ analogWrite() لعرض سبعة ألوان بالتتابع.' },
+    wiring: { en: 'RGB LED (common cathode): COM → GND; R → 220 Ω → pin 9, G → 220 Ω → pin 10, B → 220 Ω → pin 11.', ar: 'ليد RGB (كاثود مشترك): COM ← GND؛ R ← 220Ω ← الرجل 9، G ← 220Ω ← الرجل 10، B ← 220Ω ← الرجل 11.' },
+    partsList: { en: '1 RGB LED, 3 × 220 Ω', ar: 'ليد RGB، 3 مقاومات 220Ω' },
+    parts: ['rgb-led'],
+    pins: [
+      { pin: 9, role: 'red', pwm: true },
+      { pin: 10, role: 'green', pwm: true },
+      { pin: 11, role: 'blue', pwm: true },
+    ],
+    solutionFile: '14-rgb-colours.ino',
+  },
+  {
+    id: 15,
+    slug: 'seven-segment-counter',
+    title: { en: 'Count on a 7-segment display', ar: 'عدّ على شاشة 7 قطع' },
+    description: { en: 'Show the digits 0 to 9 one after the other on a common-cathode 7-segment display.', ar: 'اعرض الأرقام من 0 إلى 9 بالتتابع على شاشة 7 قطع بكاثود مشترك.' },
+    wiring: { en: 'Segments a–g → 220 Ω → pins 2–8; COM → GND.', ar: 'القطع a–g ← 220Ω ← الأرجل 2–8؛ COM ← GND.' },
+    partsList: { en: '1 7-segment display, 7 × 220 Ω', ar: 'شاشة 7 قطع، 7 مقاومات 220Ω' },
+    parts: ['7seg'],
+    pins: [
+      { pin: 2, role: 'a' },
+      { pin: 3, role: 'b' },
+      { pin: 4, role: 'c' },
+      { pin: 5, role: 'd' },
+      { pin: 6, role: 'e' },
+      { pin: 7, role: 'f' },
+      { pin: 8, role: 'g' },
+    ],
+    solutionFile: '15-seven-segment-counter.ino',
+  },
+  {
+    id: 16,
+    slug: 'shift-register-leds',
+    title: { en: '4 LEDs from a 74HC595', ar: '4 ليدات من مسجل إزاحة 74HC595' },
+    description: { en: 'Drive four LEDs with only three Arduino pins through a 74HC595 shift register (shiftOut).', ar: 'شغّل أربعة ليدات بثلاث أرجل فقط عبر مسجل الإزاحة 74HC595 (shiftOut).' },
+    wiring: {
+      en: '74HC595: VCC → 5V, GND → GND, MR → 5V, OE → GND, DS → pin 11, SHCP → pin 12, STCP → pin 8. LEDs on QA–QD through 220 Ω to GND.',
+      ar: '74HC595: ‏VCC ← 5V، ‏GND ← GND، ‏MR ← 5V، ‏OE ← GND، ‏DS ← الرجل 11، ‏SHCP ← الرجل 12، ‏STCP ← الرجل 8. الليدات على QA–QD عبر 220Ω إلى GND.',
+    },
+    partsList: { en: '1 74HC595, 4 LEDs, 4 × 220 Ω', ar: 'مسجل 74HC595، 4 ليدات، 4 مقاومات 220Ω' },
+    parts: ['74hc595', 'led'],
+    pins: [
+      { pin: 11, role: 'DS data' },
+      { pin: 12, role: 'SHCP clock' },
+      { pin: 8, role: 'STCP latch' },
+    ],
+    solutionFile: '16-shift-register-leds.ino',
+  },
+  {
+    id: 17,
+    slug: 'joystick-reader',
+    title: { en: 'Read an analog joystick', ar: 'قراءة عصا تحكم تناظرية' },
+    description: { en: 'Print the X/Y position of the joystick and whether it is pressed.', ar: 'اطبع موضع X/Y لعصا التحكم وهل هي مضغوطة.' },
+    wiring: { en: 'Joystick: +5V → 5V, GND → GND, VRx → A0, VRy → A1, SW → pin 2 (internal pull-up).', ar: 'عصا التحكم: ‏+5V ← 5V، ‏GND ← GND، ‏VRx ← A0، ‏VRy ← A1، ‏SW ← الرجل 2 (مقاومة رفع داخلية).' },
+    partsList: { en: '1 joystick, 5 wires', ar: 'عصا تحكم، 5 أسلاك' },
+    parts: ['joystick'],
+    pins: [
+      { pin: 54, role: 'VRx (A0)', analogChannel: 0 },
+      { pin: 55, role: 'VRy (A1)', analogChannel: 1 },
+      { pin: 2, role: 'SW', input: true },
+    ],
+    solutionFile: '17-joystick-reader.ino',
+  },
+  {
+    id: 18,
+    slug: 'keypad-lock',
+    title: { en: 'Keypad lock', ar: 'قفل بلوحة مفاتيح' },
+    description: { en: 'Scan the 4×4 keypad by hand; the code 1234 followed by # unlocks the LED on pin 13.', ar: 'امسح لوحة المفاتيح 4×4 يدوياً؛ الرمز 1234 ثم # يفتح القفل (الليد على الرجل 13).' },
+    wiring: { en: 'Keypad rows R1–R4 → pins 2–5, columns C1–C4 → pins 6–9. LED on pin 13 with 220 Ω.', ar: 'صفوف لوحة المفاتيح R1–R4 ← الأرجل 2–5، الأعمدة C1–C4 ← الأرجل 6–9. الليد على الرجل 13 مع 220Ω.' },
+    partsList: { en: '1 keypad 4×4, 1 LED, 220 Ω', ar: 'لوحة مفاتيح 4×4، ليد، مقاومة 220Ω' },
+    parts: ['keypad', 'led'],
+    pins: [
+      { pin: 2, role: 'R1' },
+      { pin: 6, role: 'C1', input: true },
+      { pin: 13, role: 'LED' },
+    ],
+    solutionFile: '18-keypad-lock.ino',
   },
 ];
 

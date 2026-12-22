@@ -131,6 +131,7 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 .sch-label { fill: #e6edf7; font: 10px system-ui, sans-serif; }
 .sch-label.small { font-size: 9px; fill: #8fa3c0; }
 .sch-board { fill: #1e3a5f; stroke: #60a5fa; }
+.sch-box { fill: #0f2a1a; stroke: #35e05a; stroke-width: 1.2; }
 .sch-board-label { fill: #bfdbfe; font: bold 10px system-ui, sans-serif; text-anchor: middle; }
 .sch-pin { fill: #ccfbf1; font: bold 10px monospace; }
 

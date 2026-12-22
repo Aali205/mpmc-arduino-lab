@@ -37,7 +37,7 @@ export function fakeContext(kind: string, opts: { controls?: Record<string, numb
     now: () => cycles,
     mcuPin: (leg) => opts.pins?.[leg] ?? null,
     powered: () => opts.powered ?? true,
-    level: (leg) => levels.get(leg) ?? ctx.drives.get(leg) === 'high' ?? false,
+    level: (leg) => levels.get(leg) ?? ctx.drives.get(leg) === 'high',
     floating: (leg) => !levels.has(leg) && !ctx.drives.has(leg),
     drive: (leg, d) => {
       const prev = ctx.drives.get(leg) ?? 'z';
