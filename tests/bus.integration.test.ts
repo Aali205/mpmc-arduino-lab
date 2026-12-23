@@ -76,3 +76,77 @@ void loop() { digitalWrite(9, LOW); delayMicroseconds(2); digitalWrite(9, HIGH);
     bus.dispose();
   });
 });
+
+// ---------------------------------------------------------------- library sketches on the bus
+import type { Circuit, Part, Wire } from '../src/circuit/parts';
+type Endpoint = Wire['from'];
+const hole = (col: number, row: Part['row']): Endpoint => ({ type: 'hole', col, row });
+const pin = (name: string): Endpoint => ({ type: 'pin', name });
+const rail = (r: 'T+' | 'T-', index: number): Endpoint => ({ type: 'rail', rail: r, index });
+let n = 0;
+const wire = (from: Endpoint, to: Endpoint): Wire => ({ id: `w${n++}`, from, to, color: 'green' });
+const part = (kind: string, col: number, row: Part['row']): Part => ({ id: `${kind}-${n++}`, kind, col, row, rotation: 0, params: {} });
+
+describe('Servo library drives the servo module', () => {
+  it('reports the angle the sketch writes', async () => {
+    const hex = await compileSource(`
+#include <Servo.h>
+Servo s;
+void setup() { s.attach(9); s.write(135); }
+void loop() {}
+`);
+    const board = new Mega2560Board();
+    board.loadHex(hex);
+    // servo on row a cols 20-22: GND V+ PWM
+    const c: Circuit = {
+      parts: [part('servo', 20, 'a')],
+      wires: [wire(hole(20, 'b'), rail('T-', 10)), wire(hole(21, 'b'), rail('T+', 10)), wire(hole(22, 'c'), pin('D9'))],
+    };
+    const bus = new Bus(board, new Netlist(c), c, DEFAULT_BENCH);
+    runMs(board, bus, 1500);
+    const r = bus.takeReports()[c.parts[0]!.id]!;
+    expect(r['live']).toBe(true);
+    expect(r['target']).toBe(135);
+    expect(Math.abs((r['angle'] as number) - 135)).toBeLessThan(3);
+    bus.dispose();
+  });
+});
+
+describe('LiquidCrystal library drives the LCD 16x2 module', () => {
+  it('shows the printed text on line 1', async () => {
+    const hex = await compileSource(`
+#include <LiquidCrystal.h>
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
+void setup() { lcd.begin(16, 2); lcd.print("MPMC Lab"); lcd.setCursor(0, 1); lcd.print("ok"); }
+void loop() {}
+`);
+    const board = new Mega2560Board();
+    board.loadHex(hex);
+    // LCD on row a, cols 20..35: VSS VDD V0 RS RW E D0..D7 A K
+    const c: Circuit = {
+      parts: [part('lcd1602', 20, 'a')],
+      wires: [
+        wire(hole(20, 'b'), rail('T-', 10)), // VSS
+        wire(hole(21, 'b'), rail('T+', 10)), // VDD
+        wire(hole(22, 'b'), rail('T-', 11)), // V0
+        wire(hole(23, 'c'), pin('D12')), // RS
+        wire(hole(24, 'b'), rail('T-', 12)), // RW
+        wire(hole(25, 'c'), pin('D11')), // E
+        wire(hole(30, 'c'), pin('D5')), // D4
+        wire(hole(31, 'c'), pin('D4')), // D5
+        wire(hole(32, 'c'), pin('D3')), // D6
+        wire(hole(33, 'c'), pin('D2')), // D7
+        wire(hole(34, 'b'), rail('T+', 11)), // A
+        wire(hole(35, 'b'), rail('T-', 13)), // K
+      ],
+    };
+    const bus = new Bus(board, new Netlist(c), c, DEFAULT_BENCH);
+    runMs(board, bus, 300);
+    const r = bus.takeReports()[c.parts[0]!.id]!;
+    const lines = r['lines'] as string[];
+    expect(lines[0]?.trimEnd()).toBe('MPMC Lab');
+    expect(lines[1]?.trimEnd()).toBe('ok');
+    expect(r['display']).toBe(true);
+    bus.dispose();
+  });
+});

@@ -2,13 +2,14 @@
 // vendor/arduino-user/libraries (arduino-cli's user libraries folder, bundled
 // by the installer). Pinned GitHub release zips, extracted with the Windows
 // bsdtar. Run once: node scripts/fetch-libraries.mjs   (≈ 6 MB download)
+import { fileURLToPath } from 'node:url';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 
-const root = resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const libDir = join(root, 'vendor', 'arduino-user', 'libraries');
 const tmp = join(root, 'vendor', 'arduino-user', 'tmp');
 

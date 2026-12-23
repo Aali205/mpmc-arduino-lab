@@ -70,7 +70,7 @@ describe('DHT22', () => {
 });
 
 describe('servo', () => {
-  it('turns a 1500 µs pulse into 90° and moves at a finite speed', () => {
+  it('turns a 2400 µs pulse into 180° and moves at a finite speed', () => {
     const ctx = fakeContext('servo');
     const b = servo(ctx);
     ctx.attach(b.onLevel);
@@ -82,7 +82,7 @@ describe('servo', () => {
       b.tick!();
     }
     const last = ctx.reports.at(-1)!;
-    expect(last['target']).toBe(171);
+    expect(last['target']).toBe(180);
     expect(last['angle'] as number).toBeGreaterThan(150);
   });
 });

@@ -71,6 +71,17 @@ teacher passcode.
   counter, 74HC595 LEDs, joystick, keypad lock, Bluetooth LED control
   (HC-05 over SoftwareSerial, with the phone terminal).
 
+
+### Bundled Arduino libraries (0.6.1)
+
+The installer ships 25 Arduino libraries so sketches that `#include` Servo, Stepper,
+LiquidCrystal (parallel and I2C), DHT, OneWire + DallasTemperature, Adafruit NeoPixel,
+Keypad, IRremote, TM1637, LedControl, HX711, Adafruit BMP085, RTClib, Adafruit GFX /
+SSD1306 / SH110x / PCD8544 / ILI9341 / MPU6050, MFRC522 and SD compile offline.
+`npm run fetch:libraries` downloads them once (≈ 6 MB, pinned GitHub tags) into
+`vendor/arduino-user/libraries`; `sketches/library-checks/` holds one minimal sketch per
+library and `tests/libraries.test.ts` compiles them all.
+
 ## Live error checking in the editor
 
 While the student types, `src/lint/sketchLint.ts` checks the sketch (no

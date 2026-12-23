@@ -1,5 +1,5 @@
 /**
- * Hobby servo: measures the HIGH pulse on the PWM leg (500–2500 µs ≈ 0–180°)
+ * Hobby servo: measures the HIGH pulse on the PWM leg (544–2400 µs = 0–180°, the Arduino Servo library's default range)
  * and moves the horn towards the target at ~0.17 s / 60°.
  */
 import type { ModuleBehaviour, ModuleContext } from '../types';
@@ -22,7 +22,7 @@ export function servo(ctx: ModuleContext): ModuleBehaviour {
       const w = (cycles - rise) / us;
       rise = -1;
       if (w < 400 || w > 2700) return;
-      target = Math.max(0, Math.min(180, ((w - 500) / 2000) * 180));
+      target = Math.max(0, Math.min(180, ((w - 544) / 1856) * 180));
       lastPulseCycles = cycles;
     },
     tick() {
