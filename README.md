@@ -82,6 +82,15 @@ SSD1306 / SH110x / PCD8544 / ILI9341 / MPU6050, MFRC522 and SD compile offline.
 `vendor/arduino-user/libraries`; `sketches/library-checks/` holds one minimal sketch per
 library and `tests/libraries.test.ts` compiles them all.
 
+### Serial pins RX/TX on the board (0.6.2)
+
+The header pins print their UART role like the real silkscreen: `0 RX0` / `1 TX0` for
+`Serial`, and on the Mega `14 TX3`, `15 RX3`, `16 TX2`, `17 RX2`, `18 TX1`, `19 RX1` for
+`Serial3`…`Serial1` (the Uno, Nano and Pro Mini have `0 RX` / `1 TX`). Hovering a pin names
+the port. The board also has the TX and RX LEDs next to `L` and `ON`: TX flashes while the
+sketch is `Serial.print`ing; RX stays dark because nothing sends to the board's USB serial
+input in the simulator (`src/circuit/boards.ts` `serialLabels`, `src/renderer/workbench/draw.ts`).
+
 ## Live error checking in the editor
 
 While the student types, `src/lint/sketchLint.ts` checks the sketch (no

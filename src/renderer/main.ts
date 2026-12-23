@@ -555,6 +555,16 @@ rebuildPinCards();
 
 const plotter = new PinPlotter($<HTMLCanvasElement>('plot'));
 
+/** the board's TX LED flashes while Serial is sending (bytes arrive in flushes, so each flush is one flash) */
+let txLedTimer = 0;
+function blinkTxLed(): void {
+  const led = document.getElementById('mega-ledtx');
+  if (!led) return;
+  led.classList.add('lit');
+  window.clearTimeout(txLedTimer);
+  txLedTimer = window.setTimeout(() => led.classList.remove('lit'), 120);
+}
+
 function lampColor(duty: number): string {
   const b = Math.max(0, Math.min(1, duty));
   return `rgb(${Math.round(60 + 195 * b)}, ${Math.round(40 + 60 * b)}, ${Math.round(40 + 10 * b)})`;
@@ -669,6 +679,7 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       renderBench(m.report);
       break;
     case 'serial': {
+      blinkTxLed();
       serial.textContent += m.text;
       if (serial.textContent && serial.textContent.length > 200_000) {
         serial.textContent = serial.textContent.slice(-150_000);

@@ -292,6 +292,16 @@ button.danger:hover { background: #7f1d1d; }
 .hdr-13 {
   fill: #ffb347;
 }
+.hdr-serial {
+  fill: #7fd4ff;
+}
+.mega-ledser {
+  fill: rgb(40, 40, 60);
+  transition: fill 60ms;
+}
+.mega-ledser.lit {
+  fill: #ffd23b;
+}
 .bb-body {
   fill: #e8e6dc;
   stroke: #b9b6a8;

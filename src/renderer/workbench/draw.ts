@@ -3,7 +3,7 @@
  * wires and the placement ghost. Everything is positioned through
  * circuit/geometry so what is drawn is exactly what is connected.
  */
-import { boardDef, canonicalPinName, type BoardKind } from '../../circuit/boards';
+import { boardDef, canonicalPinName, serialLabel, type BoardKind } from '../../circuit/boards';
 import {
   BB_COLS,
   BB_ROWS,
@@ -77,7 +77,7 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   }
   const chipW = board === 'mega' ? 120 : board === 'uno' ? 90 : 46;
   const chipH = small ? 30 : 56;
-  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : board === 'nano' ? 100 : 80);
+  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : 100);
   const chipY = R.y + R.height / 2 - chipH / 2 + (small ? 0 : 4);
   mega.append(el('rect', { x: chipX, y: chipY, width: chipW, height: chipH, rx: 3, class: 'mega-chip' }));
   mega.append(el('text', { x: chipX + chipW / 2, y: chipY + chipH / 2 + 4, class: 'mega-chip-label' }, b.chip));
@@ -89,6 +89,12 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   mega.append(el('text', { x: ledX + 8, y: ledY + 3, class: 'mega-tiny' }, 'L'));
   mega.append(el('circle', { cx: ledX, cy: ledY + 14, r: 3, class: 'mega-ledon' }));
   mega.append(el('text', { x: ledX + 8, y: ledY + 17, class: 'mega-tiny' }, 'ON'));
+  // TX / RX LEDs: blink while Serial (USART0, pins 0/1) is sending or receiving
+  const serX = ledX + (small ? 20 : 30);
+  mega.append(el('circle', { cx: serX, cy: ledY, r: 3, class: 'mega-ledser', id: 'mega-ledtx' }));
+  mega.append(el('text', { x: serX + 8, y: ledY + 3, class: 'mega-tiny' }, 'TX'));
+  mega.append(el('circle', { cx: serX, cy: ledY + 14, r: 3, class: 'mega-ledser', id: 'mega-ledrx' }));
+  mega.append(el('text', { x: serX + 8, y: ledY + 17, class: 'mega-tiny' }, 'RX'));
   // header strips
   const topPins = b.top.flatMap((g) => g.pins);
   const botPins = b.bottom.flatMap((g) => g.pins);
@@ -107,9 +113,13 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
     const isTop = y < R.y + R.height / 2;
     const g = el('g', { class: 'hdr-pin', 'data-ep': `p:${name}` });
     g.append(el('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: 'hdr-hole' }));
-    g.append(el('title', {}, /^GND\d$/.test(name) ? 'GND' : name === canon ? name : `${name} (${canon})`));
+    const serial = serialLabel(name, board);
+    const title = /^GND\d$/.test(name) ? 'GND' : name === canon ? name : `${name} (${canon})`;
+    g.append(el('title', {}, serial ? `${title} - ${serial}, ${serialPortName(serial)}` : title));
     const t = el('text', { class: 'hdr-label', transform: `translate(${x + 2.5} ${isTop ? y + 12 : y - 12}) rotate(${isTop ? 90 : -90})` }, label);
     if (label === '13') t.classList.add('hdr-13');
+    // the silkscreen prints the UART role beside the number: "0 RX0", "1 TX0", "18 TX1" …
+    if (serial) t.append(el('tspan', { class: 'hdr-serial', dx: 3 }, serial));
     g.append(t);
     mega.append(g);
   }
@@ -163,6 +173,12 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   pw.append(railPowerWire(pinXY('GND', board), railXY('T-', 0), WIRE_CSS.black));
   pw.append(railPowerWire(pinXY('5V', board), railXY('T+', 0), WIRE_CSS.red));
   layer.append(pw);
+}
+
+/** 'RX0' / 'TX' belong to Serial, 'RX1' to Serial1 … */
+function serialPortName(label: string): string {
+  const n = label.replace(/^[RT]X/, '');
+  return n === '' || n === '0' ? 'Serial' : `Serial${n}`;
 }
 
 /** the n-th GND in a header list is drawn as GND, GND1, GND2 … */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { serialLabel } from '../src/circuit/boards';
 import { checkWiring } from '../src/circuit/checker';
 import { Netlist } from '../src/circuit/netlist';
 import { DEFAULT_BENCH, type BenchState, type Circuit, type Part, type Wire } from '../src/circuit/parts';
@@ -215,5 +216,25 @@ describe('wiring checker', () => {
     c.parts.push({ id: 'x', kind: 'buzzer', col: 25, row: 'c', rotation: 0, params: {} });
     const codes = checkWiring(c, EXPECTED[2]!).issues.map((i) => i.code).sort();
     expect(codes).toEqual(['extra', 'missing']);
+  });
+});
+
+describe('hardware serial pins carry their silkscreen RX/TX label', () => {
+  it('Mega: Serial on 0/1, Serial1..3 on 14..19, SDA/SCL stay plain', () => {
+    expect(serialLabel('D0', 'mega')).toBe('RX0');
+    expect(serialLabel('D1', 'mega')).toBe('TX0');
+    expect(serialLabel('D18', 'mega')).toBe('TX1');
+    expect(serialLabel('D19', 'mega')).toBe('RX1');
+    expect(serialLabel('D17', 'mega')).toBe('RX2');
+    expect(serialLabel('D14', 'mega')).toBe('TX3');
+    expect(serialLabel('SDA', 'mega')).toBeNull();
+    expect(serialLabel('D2', 'mega')).toBeNull();
+  });
+  it('Uno / Nano / Pro Mini: only pins 0 and 1', () => {
+    for (const b of ['uno', 'nano', 'promini'] as const) {
+      expect(serialLabel('D0', b)).toBe('RX');
+      expect(serialLabel('D1', b)).toBe('TX');
+      expect(serialLabel('D13', b)).toBeNull();
+    }
   });
 });

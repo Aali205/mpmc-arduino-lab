@@ -29,6 +29,8 @@ export interface BoardDef {
   spi: { sck: number; mosi: number; miso: number; ss: number };
   /** hardware serial ports beyond Serial: pin numbers of RX/TX */
   serial1?: { rx: number; tx: number };
+  /** the UART role printed on the silkscreen next to a header pin (D0 → 'RX0', D1 → 'TX0' …) */
+  serialLabels: Record<string, string>;
   /** header groups: 'top' groups run right-to-left like the real boards, 'bottom' left-to-right */
   top: HeaderGroup[];
   bottom: HeaderGroup[];
@@ -53,6 +55,7 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     i2c: { sda: 20, scl: 21 },
     spi: { sck: 52, mosi: 51, miso: 50, ss: 53 },
     serial1: { rx: 19, tx: 18 },
+    serialLabels: { D0: 'RX0', D1: 'TX0', D14: 'TX3', D15: 'RX3', D16: 'TX2', D17: 'RX2', D18: 'TX1', D19: 'RX1' },
     top: [
       { group: 'digital-high', pins: ['SCL', 'SDA', 'AREF', 'GND', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'] },
       { group: 'digital-low', pins: ['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'] },
@@ -80,6 +83,7 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     aliases: { SDA: 'A4', SCL: 'A5' },
     i2c: { sda: 18, scl: 19 },
     spi: { sck: 13, mosi: 11, miso: 12, ss: 10 },
+    serialLabels: { D0: 'RX', D1: 'TX' },
     top: [
       { group: 'digital-high', pins: ['SCL', 'SDA', 'AREF', 'GND', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'] },
       { group: 'digital-low', pins: ['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'] },
@@ -105,6 +109,7 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     aliases: { SDA: 'A4', SCL: 'A5' },
     i2c: { sda: 18, scl: 19 },
     spi: { sck: 13, mosi: 11, miso: 12, ss: 10 },
+    serialLabels: { D0: 'RX', D1: 'TX' },
     top: [{ group: 'digital', pins: ['D1', 'D0', 'RESET', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12'] }],
     bottom: [{ group: 'analog', pins: ['VIN', 'GND', 'RESET', '5V', 'A7', 'A6', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'AREF', '3V3', 'D13'] }],
     width: 236,
@@ -124,6 +129,7 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     aliases: { SDA: 'A4', SCL: 'A5' },
     i2c: { sda: 18, scl: 19 },
     spi: { sck: 13, mosi: 11, miso: 12, ss: 10 },
+    serialLabels: { D0: 'RX', D1: 'TX' },
     top: [{ group: 'digital', pins: ['D1', 'D0', 'RESET', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'] }],
     bottom: [{ group: 'analog', pins: ['VIN', 'GND', 'RESET', '5V', 'A3', 'A2', 'A1', 'A0', 'D13', 'D12', 'D11', 'D10'] }],
     width: 200,
@@ -144,6 +150,11 @@ export function boardDef(kind: BoardKind | undefined): BoardDef {
 export function canonicalPinName(name: string, board: BoardKind = DEFAULT_BOARD): string {
   if (/^GND\d?$/.test(name)) return 'GND';
   return boardDef(board).aliases[name] ?? name;
+}
+
+/** 'RX0' / 'TX' … when a header pin is a hardware-serial line, else null */
+export function serialLabel(name: string, board: BoardKind = DEFAULT_BOARD): string | null {
+  return boardDef(board).serialLabels[canonicalPinName(name, board)] ?? null;
 }
 
 /** Arduino digital pin number for a pin name, or null for power / unnumbered pins. */
