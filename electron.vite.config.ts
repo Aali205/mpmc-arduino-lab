@@ -7,7 +7,8 @@ const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'))
 export default defineConfig({
   main: {
     build: {
-      rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } },
+      // serialport carries a native binding (node-gyp-build) and must stay a plain require()
+      rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') }, external: ['serialport'] },
     },
   },
   preload: {

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MPMC Lab Phone</string>
+    <string name="app_subtitle">Phone side of the MPMC Arduino Lab simulator</string>
+
+    <!-- Connection card -->
+    <string name="title_connection">Connection to the PC</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connected">Connected to %1$s</string>
+    <string name="status_lost">Connection lost: %1$s</string>
+    <string name="btn_pick_device">Paired devices…</string>
+    <string name="btn_connect_last">Connect to last</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="dialog_pick_title">Choose the PC (paired devices)</string>
+    <string name="dialog_no_paired">No paired devices. Pair the phone with the PC in Android Bluetooth settings first.</string>
+    <string name="msg_no_bluetooth">This device has no Bluetooth.</string>
+    <string name="msg_bt_disabled">Bluetooth is off.</string>
+    <string name="msg_permission_denied">Bluetooth permission was denied, the app cannot connect.</string>
+    <string name="msg_connect_failed">Could not connect: %1$s</string>
+    <string name="msg_no_last_device">No device remembered yet.</string>
+    <string name="msg_not_connected">Not connected.</string>
+    <string name="unknown_device">Unknown device</string>
+
+    <!-- Terminal card -->
+    <string name="title_terminal">Serial terminal (HC-05)</string>
+    <string name="hint_send">Text to send to the Arduino</string>
+    <string name="btn_send">Send</string>
+    <string name="btn_clear">Clear</string>
+    <string name="terminal_empty">Received text appears here.</string>
+    <string name="quick_hint">Quick buttons — long-press to edit a label.</string>
+    <string name="dialog_edit_quick_title">Quick button text</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Sensors card -->
+    <string name="title_sensors">Phone sensors → Arduino</string>
+    <string name="switch_stream">Stream sensors (10 × per second)</string>
+    <string name="sensor_values">Accel g: %1$s %2$s %3$s\nGyro °/s: %4$s %5$s %6$s\nLight: %7$s lux   Mic: %8$s dB</string>
+    <string name="sensor_idle">Sensor values appear here while streaming.</string>
+    <string name="msg_mic_denied">Microphone permission denied: the sound level is sent as 0.</string>
+    <string name="label_distance">Distance (HC-SR04): %1$s m</string>
+    <string name="distance_hint">Moves the simulated ultrasonic object on the PC.</string>
+
+    <!-- Proximity card -->
+    <string name="title_proximity">Proximity (Bluetooth LE)</string>
+    <string name="switch_advertise">Advertise for distance</string>
+    <string name="proximity_hint">While on, the phone broadcasts a Bluetooth LE beacon. The PC estimates how far the phone is from the signal strength — this is approximate (about ±1 m) and depends on the room and on how the phone is held.</string>
+    <string name="msg_advertise_unsupported">This phone cannot advertise Bluetooth LE.</string>
+    <string name="msg_advertise_failed">Advertising failed: %1$s</string>
+    <string name="msg_advertising">Advertising…</string>
+</resources>

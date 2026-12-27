@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark teal palette, matching the MPMC Arduino Lab desktop app. -->
+    <color name="teal_primary">#2a9d8f</color>
+    <color name="teal_primary_dark">#1f6f6b</color>
+    <color name="teal_primary_deep">#16524f</color>
+    <color name="teal_on_primary">#ffffff</color>
+    <color name="teal_container">#1f6f6b</color>
+    <color name="teal_on_container">#e0f2f1</color>
+    <color name="sand_secondary">#e9c46a</color>
+    <color name="sand_on_secondary">#2b2200</color>
+    <color name="bg">#0f2321</color>
+    <color name="surface">#13302d</color>
+    <color name="surface_low">#112a28</color>
+    <color name="surface_high">#1b3e3a</color>
+    <color name="surface_highest">#214842</color>
+    <color name="on_surface">#e6f1ef</color>
+    <color name="on_surface_variant">#b6d2ce</color>
+    <color name="outline">#3e6b66</color>
+    <color name="outline_variant">#2b514c</color>
+    <color name="terminal_bg">#0a1716</color>
+    <color name="terminal_fg">#c8f5ee</color>
+    <color name="error">#ff8a80</color>
+    <color name="ic_launcher_background">#1f6f6b</color>
+</resources>

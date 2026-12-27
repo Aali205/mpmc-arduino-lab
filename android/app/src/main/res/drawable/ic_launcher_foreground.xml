@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Phone body -->
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M42,22h24a6,6 0 0 1 6,6v52a6,6 0 0 1 -6,6h-24a6,6 0 0 1 -6,-6v-52a6,6 0 0 1 6,-6z" />
+    <!-- Screen -->
+    <path
+        android:fillColor="#16524f"
+        android:pathData="M40,30h28v46h-28z" />
+    <!-- Home button -->
+    <path
+        android:fillColor="#16524f"
+        android:pathData="M52,81a2,2 0 1 0 4,0a2,2 0 1 0 -4,0z" />
+    <!-- Bluetooth rune on the screen -->
+    <path
+        android:strokeColor="#ffffff"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,46L60,60L54,66L54,40L60,46L48,60" />
+</vector>

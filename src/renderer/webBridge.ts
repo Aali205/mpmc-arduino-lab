@@ -46,6 +46,14 @@ function webBridge(): MpmcBridge {
     },
     examList: async () => [],
     examOpenFolder: async () => undefined,
+    phonePorts: async () => [],
+    phoneOpen: async () => ({ open: false, path: null, error: 'browser demo' }),
+    phoneClose: async () => undefined,
+    phoneWrite: async () => undefined,
+    onPhoneData: () => () => undefined,
+    onPhoneState: () => () => undefined,
+    phoneBluetoothSettings: async () => undefined,
+    phoneCancelPick: async () => undefined,
   };
 }
 

@@ -1,0 +1,79 @@
+# Builds the Android companion app (android/) on GitHub's servers.
+#
+#   push to main that touches android/ → debug APK as a workflow artifact
+#   push of a tag v*                   → the same, plus the APK on that tag's GitHub Release
+#   "Run workflow" button              → the artifact
+#
+# The Android SDK and Gradle are installed by the actions below; nothing is
+# downloaded on the developer's PC.
+name: android
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build debug APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+
+      - name: List the APK
+        run: ls -l android/app/build/outputs/apk/debug/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MPMC-Arduino-Lab-Phone-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish on the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          apk="MPMC-Arduino-Lab-Phone-${TAG}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          # The Windows "build" workflow creates the release (with the install notes) once its
+          # installer is ready, which takes longer than this job: wait for it before falling back
+          # to creating the release here, so both files end up on the same page.
+          for i in $(seq 1 50); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            echo "release $TAG not created yet, waiting ($i/50)"; sleep 30
+          done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "MPMC Arduino Lab $TAG" \
+              --notes "**MPMC Arduino Lab $TAG** — the Windows installer is built by the *build* workflow; the Android phone app (MPMC Lab Phone, debug APK) is attached below. / تطبيق الهاتف (APK) مرفق أدناه."
+          fi
+          gh release upload "$TAG" "$apk" --clobber

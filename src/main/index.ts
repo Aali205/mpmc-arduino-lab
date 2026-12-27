@@ -3,6 +3,14 @@ import { join } from 'node:path';
 import { compileSketch, toolchainInfo } from '../compiler/arduinoCli';
 import { IPC } from '../shared/ipc';
 import { registerExamIpc } from './exam';
+import { closePhonePort, registerPhoneLinkIpc } from './phoneLink';
+
+// Web Bluetooth's watchAdvertisements() (the phone-distance estimate reads the
+// phone's advertisement signal strength) is still behind Chromium's experimental flag.
+app.commandLine.appendSwitch('enable-experimental-web-platform-features');
+
+/** the pending Web Bluetooth device pick of the renderer (requestDevice), if any */
+let bluetoothPick: ((deviceId: string) => void) | null = null;
 
 /** vendor/ sits next to package.json in development and under resources/ when packaged. */
 function vendorDir(): string {
@@ -32,6 +40,18 @@ function createWindow(): void {
   win.on('ready-to-show', () => {
     win.maximize();
     win.show();
+  });
+
+  // requestDevice() from the phone-link panel filters on our own service UUID, so the
+  // first device Chromium lists is the phone; the pick needs no chooser dialog.
+  win.webContents.on('select-bluetooth-device', (event, devices, callback) => {
+    event.preventDefault();
+    bluetoothPick = callback;
+    const first = devices[0];
+    if (first) {
+      bluetoothPick = null;
+      callback(first.deviceId);
+    }
   });
 
   // Never navigate away or open external windows from inside the app.
@@ -70,6 +90,10 @@ function registerIpc(): void {
   });
   ipcMain.handle(IPC.toolchainInfo, () => toolchainInfo(vendorDir()));
   registerExamIpc();
+  registerPhoneLinkIpc(() => {
+    bluetoothPick?.('');
+    bluetoothPick = null;
+  });
 }
 
 // Development aid only: `MPMC_REMOTE_DEBUG_PORT=9333 npm run dev` lets scripts/smoke-cdp.mjs
@@ -89,5 +113,6 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  void closePhonePort();
   if (process.platform !== 'darwin') app.quit();
 });

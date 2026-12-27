@@ -79,6 +79,21 @@ export interface ExamResultSummary {
 }
 
 /** The typed bridge exposed on window.mpmc by the preload script. */
+/** a serial port the phone link can use (Windows "Standard Serial over Bluetooth link") */
+export interface PhonePort {
+  path: string;
+  name: string;
+  /** true for the Bluetooth *incoming* port (the one a phone connects to) */
+  incoming: boolean;
+  bluetooth: boolean;
+}
+
+export interface PhoneLinkState {
+  open: boolean;
+  path: string | null;
+  error: string | null;
+}
+
 export interface MpmcBridge {
   compile(source: string, fqbn?: string): Promise<CompileResult>;
   toolchainInfo(): Promise<ToolchainInfo>;
@@ -87,6 +102,18 @@ export interface MpmcBridge {
   examSave(result: ExamResult): Promise<{ path: string }>;
   examList(): Promise<ExamResultSummary[]>;
   examOpenFolder(): Promise<void>;
+  // --- phone link (Bluetooth serial port of this PC → simulated HC-05)
+  phonePorts(): Promise<PhonePort[]>;
+  phoneOpen(path: string): Promise<PhoneLinkState>;
+  phoneClose(): Promise<void>;
+  phoneWrite(bytes: number[]): Promise<void>;
+  /** bytes received from the phone; returns an unsubscribe function */
+  onPhoneData(cb: (bytes: number[]) => void): () => void;
+  onPhoneState(cb: (state: PhoneLinkState) => void): () => void;
+  /** open the Windows Bluetooth COM-port settings */
+  phoneBluetoothSettings(): Promise<void>;
+  /** stop a pending Bluetooth LE device pick (requestDevice) */
+  phoneCancelPick(): Promise<void>;
 }
 
 export const IPC = {
@@ -97,6 +124,14 @@ export const IPC = {
   examSave: 'exam:save',
   examList: 'exam:list',
   examOpenFolder: 'exam:open-folder',
+  phonePorts: 'phone:ports',
+  phoneOpen: 'phone:open',
+  phoneClose: 'phone:close',
+  phoneWrite: 'phone:write',
+  phoneData: 'phone:data',
+  phoneState: 'phone:state',
+  phoneBluetoothSettings: 'phone:bt-settings',
+  phoneCancelPick: 'phone:cancel-pick',
 } as const;
 
 export const DEFAULT_EXAM_CONFIG: ExamConfig = {

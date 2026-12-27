@@ -91,6 +91,28 @@ the port. The board also has the TX and RX LEDs next to `L` and `ON`: TX flashes
 sketch is `Serial.print`ing; RX stays dark because nothing sends to the board's USB serial
 input in the simulator (`src/circuit/boards.ts` `serialLabels`, `src/renderer/workbench/draw.ts`).
 
+## Phone link: a real phone over Bluetooth (0.7)
+
+<a id="phone-link"></a>
+A phone paired with the PC becomes part of the bench. The phone app (`android/`,
+**MPMC Lab Phone**, APK on the release page) opens a Bluetooth serial (SPP) connection
+to the PC's *incoming* Bluetooth COM port; the lab feeds those bytes into the simulated
+HC-05 on the bench, so the sketch reads them exactly as from a real module, and the
+sketch's answers go back to the phone. The phone's own sensors can drive the bench
+parts: motion → MPU6050, microphone → sound sensor, light → LDRs (room light), and a
+distance slider or the phone's Bluetooth LE signal strength → HC-SR04 (a rough estimate,
+about ±1 m; calibrate once with the phone 1 m away).
+
+Setup, once: pair the phone in Windows Bluetooth settings; *More Bluetooth settings →
+COM Ports → Add → Incoming* (the 📱 Phone panel has a button that opens that dialog);
+install the APK on the phone. Then: in the phone app connect to the PC, on the bench
+open the 📱 Phone panel and *Open link*. Lines the phone sends that start with `@`
+are control lines (`@hello`, `@hb`, `@sens …`, `@dist …`, see `android/README.md` and
+`src/shared/phoneProtocol.ts`); everything else is raw text for the HC-05. PC side:
+`src/main/phoneLink.ts` (serialport), `src/renderer/phoneLink.ts` (panel, routing,
+RSSI → distance via Web Bluetooth `watchAdvertisements`). The browser demo shows the
+panel disabled.
+
 ## Live error checking in the editor
 
 While the student types, `src/lint/sketchLint.ts` checks the sketch (no

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">هاتف مختبر MPMC</string>
+    <string name="app_subtitle">الطرف الهاتفي لمحاكي مختبر MPMC Arduino</string>
+
+    <!-- بطاقة الاتصال -->
+    <string name="title_connection">الاتصال بالحاسوب</string>
+    <string name="status_disconnected">غير متصل</string>
+    <string name="status_connecting">جارٍ الاتصال بـ %1$s…</string>
+    <string name="status_connected">متصل بـ %1$s</string>
+    <string name="status_lost">انقطع الاتصال: %1$s</string>
+    <string name="btn_pick_device">الأجهزة المقترنة…</string>
+    <string name="btn_connect_last">الاتصال بآخر جهاز</string>
+    <string name="btn_disconnect">قطع الاتصال</string>
+    <string name="dialog_pick_title">اختر الحاسوب (الأجهزة المقترنة)</string>
+    <string name="dialog_no_paired">لا توجد أجهزة مقترنة. اقرن الهاتف بالحاسوب أولاً من إعدادات البلوتوث في أندرويد.</string>
+    <string name="msg_no_bluetooth">هذا الجهاز لا يحتوي على بلوتوث.</string>
+    <string name="msg_bt_disabled">البلوتوث مطفأ.</string>
+    <string name="msg_permission_denied">تم رفض إذن البلوتوث، لا يستطيع التطبيق الاتصال.</string>
+    <string name="msg_connect_failed">تعذّر الاتصال: %1$s</string>
+    <string name="msg_no_last_device">لم يُحفظ أي جهاز بعد.</string>
+    <string name="msg_not_connected">غير متصل.</string>
+    <string name="unknown_device">جهاز غير معروف</string>
+
+    <!-- بطاقة الطرفية -->
+    <string name="title_terminal">الطرفية التسلسلية (HC-05)</string>
+    <string name="hint_send">نص يُرسل إلى الأردوينو</string>
+    <string name="btn_send">إرسال</string>
+    <string name="btn_clear">مسح</string>
+    <string name="terminal_empty">يظهر النص المستلَم هنا.</string>
+    <string name="quick_hint">أزرار سريعة — اضغط مطوّلاً لتعديل نص الزر.</string>
+    <string name="dialog_edit_quick_title">نص الزر السريع</string>
+    <string name="dialog_ok">موافق</string>
+    <string name="dialog_cancel">إلغاء</string>
+
+    <!-- بطاقة الحساسات -->
+    <string name="title_sensors">حساسات الهاتف ← الأردوينو</string>
+    <string name="switch_stream">بث الحساسات (10 مرات في الثانية)</string>
+    <string name="sensor_values">التسارع g: %1$s %2$s %3$s\nالدوران °/ث: %4$s %5$s %6$s\nالإضاءة: %7$s لوكس   الصوت: %8$s dB</string>
+    <string name="sensor_idle">تظهر قيم الحساسات هنا أثناء البث.</string>
+    <string name="msg_mic_denied">تم رفض إذن الميكروفون: سيُرسل مستوى الصوت صفراً.</string>
+    <string name="label_distance">المسافة (HC-SR04): %1$s م</string>
+    <string name="distance_hint">يحرّك الجسم أمام حساس الموجات فوق الصوتية المحاكى على الحاسوب.</string>
+
+    <!-- بطاقة القرب -->
+    <string name="title_proximity">القرب (بلوتوث منخفض الطاقة)</string>
+    <string name="switch_advertise">البث لتقدير المسافة</string>
+    <string name="proximity_hint">أثناء التشغيل يبث الهاتف إشارة بلوتوث منخفض الطاقة، ويقدّر الحاسوب بُعد الهاتف من قوة الإشارة. التقدير تقريبي (نحو ±1 م) ويتأثر بالغرفة وبطريقة إمساك الهاتف.</string>
+    <string name="msg_advertise_unsupported">هذا الهاتف لا يدعم بث البلوتوث منخفض الطاقة.</string>
+    <string name="msg_advertise_failed">فشل البث: %1$s</string>
+    <string name="msg_advertising">جارٍ البث…</string>
+</resources>

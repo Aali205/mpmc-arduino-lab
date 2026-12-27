@@ -21,6 +21,7 @@ import { choose } from './chooser';
 import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
 import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
+import { setupPhoneLink } from './phoneLink';
 import { SOLUTIONS } from './solutions';
 import { WIRE_CSS } from './workbench/draw';
 import { WorkbenchStore } from './workbench/store';
@@ -318,6 +319,21 @@ const uiHost = {
 };
 setupPicker($('picker'), uiHost);
 const inspector = setupInspector($('inspector'), store, wb, uiHost);
+const phoneCard = $('phone-card');
+const phoneLink = setupPhoneLink(phoneCard, {
+  store,
+  wb,
+  host: uiHost,
+  appendTerminal: (id, bytes) => inspector.appendTerminal(id, bytes),
+  setRoomLight: (v) => {
+    roomLight.value = String(v);
+    applyRoomLight();
+  },
+});
+$('btn-phone').addEventListener('click', () => {
+  phoneCard.hidden = !phoneCard.hidden;
+  $('btn-phone').classList.toggle('active', !phoneCard.hidden);
+});
 $('btn-zoom-in').addEventListener('click', () => wb.zoomBy(1.25));
 $('btn-zoom-out').addEventListener('click', () => wb.zoomBy(1 / 1.25));
 $('btn-zoom-fit').addEventListener('click', () => wb.zoomFit());
@@ -672,7 +688,10 @@ worker.onmessage = (ev: MessageEvent<FromWorker>) => {
       wb.setReports(m.reports);
       for (const [id, r] of Object.entries(m.reports)) {
         const rx = r['rx'];
-        if (Array.isArray(rx) && rx.length) inspector.appendTerminal(id, rx as number[]);
+        if (Array.isArray(rx) && rx.length) {
+          inspector.appendTerminal(id, rx as number[]);
+          phoneLink.onModuleRx(id, rx as number[]);
+        }
       }
       break;
     case 'bench':
