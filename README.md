@@ -113,6 +113,15 @@ are control lines (`@hello`, `@hb`, `@sens …`, `@dist …`, see `android/READM
 RSSI → distance via Web Bluetooth `watchAdvertisements`). The browser demo shows the
 panel disabled.
 
+### Installing the phone app from a QR code (0.7.1)
+
+The header has a small QR code next to the language button. Click it for a
+full-screen one: scanning it with the phone camera downloads the Android app
+(`MPMC-Lab-Phone.apk`, the fixed-name copy that every release attaches), so
+students never need to type a link. The code is generated offline inside the
+app (`src/shared/qr.ts`, a small ISO 18004 encoder with its own round-trip test).
+
+
 ## Live error checking in the editor
 
 While the student types, `src/lint/sketchLint.ts` checks the sketch (no

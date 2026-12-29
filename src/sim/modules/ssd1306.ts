@@ -7,7 +7,11 @@
  */
 import type { I2cSlave, ModuleBehaviour, ModuleContext, ModuleFactory } from '../types';
 
-export function ssd1306(width: number, height: number): ModuleFactory {
+/**
+ * @param sh1107 SH1107 command set: 0x20 / 0x21 select page / vertical addressing with no
+ *   argument (on the SSD1306 0x20 takes one), and 0xDC (start line) / 0xAD (DC-DC) take one.
+ */
+export function ssd1306(width: number, height: number, sh1107 = false): ModuleFactory {
   return (ctx: ModuleContext): ModuleBehaviour => {
     const pages = height / 8;
     const fb = new Uint8Array(width * pages);
@@ -24,7 +28,9 @@ export function ssd1306(width: number, height: number): ModuleFactory {
     let pendingArgs: number[] = [];
     let argsFor = -1;
     let dirty = true;
-    const argCount: Record<number, number> = { 0x20: 1, 0x21: 2, 0x22: 2, 0x81: 1, 0xa8: 1, 0xd3: 1, 0xd5: 1, 0xd9: 1, 0xda: 1, 0xdb: 1, 0x8d: 1 };
+    const argCount: Record<number, number> = sh1107
+      ? { 0x81: 1, 0xa8: 1, 0xd3: 1, 0xd5: 1, 0xd9: 1, 0xda: 1, 0xdb: 1, 0xdc: 1, 0xad: 1 }
+      : { 0x20: 1, 0x21: 2, 0x22: 2, 0x81: 1, 0xa8: 1, 0xd3: 1, 0xd5: 1, 0xd9: 1, 0xda: 1, 0xdb: 1, 0x8d: 1 };
     const command = (c: number): void => {
       if (argsFor >= 0) {
         pendingArgs.push(c);
@@ -48,7 +54,9 @@ export function ssd1306(width: number, height: number): ModuleFactory {
       if (argCount[c] !== undefined) {
         argsFor = c;
         pendingArgs = [];
-      } else if (c === 0xae) on = false;
+      } else if (sh1107 && c === 0x20) addrMode = 2;
+      else if (sh1107 && c === 0x21) addrMode = 1;
+      else if (c === 0xae) on = false;
       else if (c === 0xaf) on = true;
       else if (c === 0xa6) inverse = false;
       else if (c === 0xa7) inverse = true;

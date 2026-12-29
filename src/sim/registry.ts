@@ -72,7 +72,7 @@ export const MODULES: Record<string, ModuleFactory> = {
   'lcd1602-i2c': lcdI2c(16, 2),
   'lcd2004-i2c': lcdI2c(20, 4),
   ssd1306: ssd1306(128, 64),
-  sh1107: ssd1306(128, 128),
+  sh1107: ssd1306(128, 128, true),
   'hc-05': hc05,
   nokia5110,
   ili9341,

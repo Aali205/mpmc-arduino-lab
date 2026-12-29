@@ -76,4 +76,6 @@ jobs:
             gh release create "$TAG" --title "MPMC Arduino Lab $TAG" \
               --notes "**MPMC Arduino Lab $TAG** — the Windows installer is built by the *build* workflow; the Android phone app (MPMC Lab Phone, debug APK) is attached below. / تطبيق الهاتف (APK) مرفق أدناه."
           fi
-          gh release upload "$TAG" "$apk" --clobber
+          cp "$apk" MPMC-Lab-Phone.apk
+          # the fixed name is what the QR code in the app points at (releases/latest/download/…)
+          gh release upload "$TAG" "$apk" MPMC-Lab-Phone.apk --clobber

@@ -23,6 +23,8 @@ import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
 import { setupPhoneLink } from './phoneLink';
 import { SOLUTIONS } from './solutions';
+import { PHONE_APK_URL } from '../shared/links';
+import { qrEncode, qrSvg } from '../shared/qr';
 import { WIRE_CSS } from './workbench/draw';
 import { WorkbenchStore } from './workbench/store';
 import { Workbench } from './workbench/workbench';
@@ -330,6 +332,53 @@ const phoneLink = setupPhoneLink(phoneCard, {
     applyRoomLight();
   },
 });
+// Header QR code: scan it with the phone to download the phone app; click for a big one.
+const phoneQr = qrEncode(PHONE_APK_URL);
+$('qr-mini').innerHTML = qrSvg(phoneQr);
+$('btn-qr').addEventListener('click', () => {
+  const overlay = document.createElement('div');
+  overlay.className = 'chooser';
+  overlay.setAttribute('role', 'dialog');
+  const panel = document.createElement('div');
+  panel.className = 'chooser-panel';
+  const head = document.createElement('div');
+  head.className = 'chooser-head';
+  const title = document.createElement('h2');
+  title.textContent = t('phoneQrTitle');
+  const close = document.createElement('button');
+  close.className = 'chooser-close';
+  close.textContent = '✕';
+  head.append(title, close);
+  const body = document.createElement('div');
+  body.className = 'qr-popup';
+  body.innerHTML = qrSvg(phoneQr);
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = t('phoneQrHint');
+  const linkLabel = document.createElement('div');
+  linkLabel.className = 'hint';
+  linkLabel.textContent = t('phoneQrLink');
+  const url = document.createElement('div');
+  url.className = 'qr-url';
+  url.textContent = PHONE_APK_URL;
+  body.append(hint, linkLabel, url);
+  panel.append(head, body);
+  overlay.appendChild(panel);
+  const done = (): void => {
+    overlay.remove();
+    window.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') done();
+  };
+  close.addEventListener('click', done);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) done();
+  });
+  window.addEventListener('keydown', onKey);
+  document.body.appendChild(overlay);
+});
+
 $('btn-phone').addEventListener('click', () => {
   phoneCard.hidden = !phoneCard.hidden;
   $('btn-phone').classList.toggle('active', !phoneCard.hidden);

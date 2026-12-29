@@ -566,3 +566,11 @@ button.danger:hover { background: #7f1d1d; }
 .bin-item.add-part { background: var(--accent-2); border-color: var(--accent); color: #ccfbf1; }
 .bin-item.add-part .plus { font-size: 30px; line-height: 44px; height: 44px; }
 .recent-label { align-self: center; }
+
+/* phone-app QR code: small in the header, big in a popup */
+.qr-btn { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; }
+.qr-btn #qr-mini svg { display: block; width: 32px; height: 32px; border-radius: 4px; }
+.qr-popup { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 28px 28px; overflow-y: auto; }
+.qr-popup svg { width: min(68vh, 88vw); height: auto; border-radius: 10px; background: #fff; }
+.qr-popup .hint { font-size: 16px; max-width: 720px; text-align: center; }
+.qr-popup .qr-url { font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; font-size: 14px; color: var(--muted); user-select: all; word-break: break-all; text-align: center; }

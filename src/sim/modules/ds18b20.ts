@@ -1,8 +1,10 @@
 /**
  * DS18B20 on a 1-Wire bus (DQ with an external 4.7 kΩ pull-up). Implements
  * reset/presence, SKIP ROM (0xCC), READ ROM (0x33), MATCH ROM (0x55),
- * CONVERT T (0x44) and READ SCRATCHPAD (0xBE) — what the DallasTemperature
- * library uses for a single sensor. Timing is decoded from the DQ edges.
+ * SEARCH ROM (0xF0, one device on the bus), CONVERT T (0x44) and
+ * READ SCRATCHPAD (0xBE) — what the DallasTemperature library uses
+ * (begin()/getTempCByIndex() run a ROM search first). Timing is decoded
+ * from the DQ edges.
  */
 import type { ModuleBehaviour, ModuleContext } from '../types';
 
@@ -26,7 +28,10 @@ ROM[7] = crc8(ROM.slice(0, 7));
 export function ds18b20(ctx: ModuleContext): ModuleBehaviour {
   const us = ctx.cyclesPerUs;
   let lowSince = -1;
-  let state: 'idle' | 'rom' | 'func' | 'tx' = 'idle';
+  let state: 'idle' | 'rom' | 'func' | 'tx' | 'search' = 'idle';
+  let searchBit = 0; // 0..63 ROM bit being searched
+  let searchPhase = 0; // 0: send bit, 1: send complement, 2: master writes its choice
+  let writeSlot = false; // the current low pulse is the master writing its search direction
   let bits = 0;
   let byte = 0;
   let txBytes: number[] = [];
@@ -63,6 +68,11 @@ export function ds18b20(ctx: ModuleContext): ModuleBehaviour {
     if (state === 'rom') {
       if (b === 0xcc) state = 'func';
       else if (b === 0x33) startTx([...ROM]);
+      else if (b === 0xf0) {
+        state = 'search';
+        searchBit = 0;
+        searchPhase = 0;
+      }
       else if (b === 0x55) {
         state = 'rom';
         // the next 8 bytes are the ROM to match; we accept any and move on
@@ -90,7 +100,17 @@ export function ds18b20(ctx: ModuleContext): ModuleBehaviour {
             at(30, () => ctx.drive('DQ', 'z'));
           }
           if (txBit >= txBytes.length * 8) state = 'idle';
-        }
+        } else if (state === 'search' && searchPhase < 2) {
+          // the master reads the ROM bit, then its complement
+          const romBit = (ROM[searchBit >> 3]! >> (searchBit & 7)) & 1;
+          const bit = searchPhase === 0 ? romBit : romBit ^ 1;
+          if (!bit) {
+            ctx.drive('DQ', 'low');
+            at(30, () => ctx.drive('DQ', 'z'));
+          }
+          searchPhase++;
+          writeSlot = false;
+        } else if (state === 'search') writeSlot = true;
         return;
       }
       if (lowSince < 0) return;
@@ -98,6 +118,18 @@ export function ds18b20(ctx: ModuleContext): ModuleBehaviour {
       lowSince = -1;
       if (lowUs >= 400) {
         presence();
+        return;
+      }
+      // (a read slot where this device pulled low ends with its own release, which is not reported back here)
+      if (state === 'search' && !writeSlot) return;
+      if (state === 'search') {
+        // the master writes the bit it follows; a device whose ROM differs drops out
+        const chosen = lowUs < 20 ? 1 : 0;
+        const romBit = (ROM[searchBit >> 3]! >> (searchBit & 7)) & 1;
+        if (chosen !== romBit) state = 'idle';
+        else if (++searchBit === 64) state = 'func';
+        searchPhase = 0;
+        writeSlot = false;
         return;
       }
       if (state === 'rom' || state === 'func') {
