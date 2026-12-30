@@ -101,7 +101,7 @@ function readQr(size: number, m: boolean[][]): { version: number; mask: number; 
 
 describe('QR encoder', () => {
   it('round-trips short, medium and long texts through an independent reader', () => {
-    for (const text of ['HELLO', 'https://github.com/Aali205/mpmc-arduino-lab/releases/latest/download/MPMC-Lab-Phone.apk', 'x'.repeat(200), 'مختبر MPMC – عربي']) {
+    for (const text of ['HELLO', 'https://aali205.github.io/mpmc-arduino-lab/MPMC-Lab-Phone.apk', 'x'.repeat(200), 'مختبر MPMC – عربي']) {
       const qr = qrEncode(text);
       const back = readQr(qr.size, qr.modules);
       expect(back.text).toBe(text);

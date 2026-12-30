@@ -23,7 +23,7 @@ import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
 import { setupPhoneLink } from './phoneLink';
 import { SOLUTIONS } from './solutions';
-import { PHONE_APK_URL } from '../shared/links';
+import { PHONE_APK_RELEASE_URL, PHONE_APK_URL } from '../shared/links';
 import { qrEncode, qrSvg } from '../shared/qr';
 import { WIRE_CSS } from './workbench/draw';
 import { WorkbenchStore } from './workbench/store';
@@ -361,7 +361,13 @@ $('btn-qr').addEventListener('click', () => {
   const url = document.createElement('div');
   url.className = 'qr-url';
   url.textContent = PHONE_APK_URL;
-  body.append(hint, linkLabel, url);
+  const altLabel = document.createElement('div');
+  altLabel.className = 'hint';
+  altLabel.textContent = t('phoneQrAlt');
+  const alt = document.createElement('div');
+  alt.className = 'qr-url';
+  alt.textContent = PHONE_APK_RELEASE_URL;
+  body.append(hint, linkLabel, url, altLabel, alt);
   panel.append(head, body);
   overlay.appendChild(panel);
   const done = (): void => {

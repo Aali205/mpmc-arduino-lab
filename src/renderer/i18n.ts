@@ -85,6 +85,7 @@ export const S = {
   phoneQrTitle: { en: 'Install the phone app (MPMC Lab Phone)', ar: 'تثبيت تطبيق الهاتف (MPMC Lab Phone)' },
   phoneQrHint: { en: 'Scan with the phone camera: it downloads the Android app (APK). Open the file, allow installing from this source, then open "MPMC Lab Phone" and connect it to this PC over Bluetooth.', ar: 'امسح الرمز بكاميرا الهاتف: ينزّل تطبيق أندرويد (ملف APK). افتح الملف، اسمح بالتثبيت من هذا المصدر، ثم افتح «MPMC Lab Phone» وصِله بهذا الكمبيوتر عبر البلوتوث.' },
   phoneQrLink: { en: 'Or type the link in the phone browser:', ar: 'أو اكتب الرابط في متصفح الهاتف:' },
+  phoneQrAlt: { en: 'The same file on the GitHub release page (needs github.com to be reachable):', ar: 'الملف نفسه على صفحة الإصدار في GitHub (يحتاج الوصول إلى github.com):' },
   phonePort: { en: 'PC port', ar: 'منفذ الكمبيوتر' },
   phonePortIncoming: { en: 'Bluetooth incoming', ar: 'بلوتوث وارد' },
   phoneNoPorts: { en: 'no Bluetooth COM port yet', ar: 'لا يوجد منفذ COM بلوتوث بعد' },
