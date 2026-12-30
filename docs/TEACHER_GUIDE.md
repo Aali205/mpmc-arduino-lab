@@ -73,6 +73,27 @@ shows the problem and the correct form in Arabic or English, and a
 (for example `digitalWrite` on a pin that never got `pinMode(..., OUTPUT)`).
 The compiler still runs on Verify / Upload and is the final judge.
 
+## 3c. The Registers tab (assembly, one step at a time)
+
+The third tab is for the register-level part of the course. The student writes
+a short assembly program (the 8-bit processor of the lectures, Intel 8085
+syntax: `MVI A,00H`, `ADD B`, `DCR C`, `JNZ AGAIN`, `STA 2100H`, `HLT`),
+presses **Assemble & load** and then drives it with the player under the
+register board: ▶ runs one instruction per second, ▶| one step, ◀ one step
+**back** (every register, flag, memory byte and port returns to its previous
+value), ⏮ / ⏭ to the start or the end, and the slider jumps to any step.
+Each step is explained in one line in the student's language, the register
+that changed flashes, and an arrow shows where the byte came from and where it
+went. The memory grid follows the program and bytes can be edited by clicking
+them (input data); the I/O ports card shows what `OUT` wrote and lets the
+student set what `IN` will read.
+
+Twelve register experiments come with a description, preloaded data and an
+expected result; **Check result** runs the student's program and reports each
+expected value as correct or not. **Solution** loads the reference program.
+Assembler errors show under the editor with the line number. Nothing here needs
+the Arduino toolchain, so it also works in the browser demo.
+
 ## 4. Solutions and the Teacher button
 
 Every built-in experiment has a full solution. The **Solution (wiring + code)**
@@ -189,6 +210,23 @@ HX711، تسارع MPU6050، البطاقة على قارئ RFID، طرفية ا
 السطر الأحمر تظهر المشكلة والصيغة الصحيحة بالعربية أو الإنجليزية، وزر **صحّح**
 يطبّق التصحيحات البسيطة. التسطير الكهرماني تحذير (مثل `digitalWrite` على رجل لم
 تُضبط بـ `pinMode(..., OUTPUT)`). المترجم يعمل عند التحقق/الرفع وهو الحكم الأخير.
+
+## ٣ج. تبويب المسجلات (لغة التجميع خطوة خطوة)
+
+التبويب الثالث لجزء المسجلات من المقرر. يكتب الطالب برنامجاً قصيراً بلغة التجميع
+(المعالج ذو 8 بت في المحاضرات، صيغة Intel 8085: `MVI A,00H`، `ADD B`،
+`DCR C`، `JNZ AGAIN`، `STA 2100H`، `HLT`)، يضغط **ترجمة وتحميل** ثم يقوده
+بالمشغّل أسفل لوحة المسجلات: ▶ ينفّذ أمراً كل ثانية، ▶| خطوة واحدة، ◀ خطوة
+**للخلف** (كل مسجل وعلم وبايت ذاكرة ومنفذ يعود إلى قيمته السابقة)، ⏮ / ⏭ إلى
+البداية أو النهاية، والشريط يقفز إلى أي خطوة. كل خطوة تُشرح بسطر واحد بلغة
+الطالب، والمسجل الذي تغيّر يومض، وسهم يبيّن من أين جاء البايت وإلى أين ذهب.
+شبكة الذاكرة تتابع البرنامج ويمكن تعديل البايتات بالنقر عليها (بيانات الإدخال)؛
+وبطاقة المنافذ تعرض ما كتبه `OUT` وتتيح للطالب ضبط ما سيقرؤه `IN`.
+
+اثنتا عشرة تجربة مسجلات مع وصف وبيانات محمّلة مسبقاً ونتيجة متوقعة؛ **تحقق من
+النتيجة** يشغّل برنامج الطالب ويبلّغ عن كل قيمة متوقعة إن كانت صحيحة أم لا.
+**الحل** يحمّل البرنامج المرجعي. أخطاء المجمّع تظهر أسفل المحرر مع رقم السطر.
+لا شيء هنا يحتاج أدوات الأردوينو، لذا يعمل أيضاً في النسخة المتصفحية.
 
 ## ٤. الحلول وزر المدرّس
 

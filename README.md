@@ -173,15 +173,63 @@ check or schematic and are not part of exam mode. Edit / delete from the card.
 آخر صف في قائمة التجارب **+ تجربة جديدة** يفتح نموذجاً يصف فيه الطالب أو المدرّس
 تجربته الخاصة، فتُضاف إلى القائمة بكود ولوحة توصيل خاصين بها وتُحفظ على الجهاز.
 
-## Layout: two full-size views
+## Registers tab: an 8-bit processor, one step at a time (0.8)
 
-The window opens maximised with two tabs under the header. **Board &
+<a id="registers"></a>
+The third tab, **Registers / المسجلات**, is the course's register-level lab: the
+student writes a short assembly program for the classic 8-bit processor of the
+lectures (Intel 8085 instruction set and syntax, the same the lecture slides and
+sim8085 use), assembles it and watches it run register by register.
+
+* **Program**: a CodeMirror editor with assembly highlighting. Errors are
+  underlined while typing and listed under the editor with the line number, in
+  Arabic and English. **Assemble & load** puts the program in memory; **New**
+  and **Solution** work like the Arduino tab. The assembler accepts labels
+  (`AGAIN:`), `ORG`, `EQU`, `SET`, `DB`, `DW`, `DS`, `END`, numbers with `H`,
+  `D`, `O`/`Q`, `B` suffixes, `'A'` characters, `$` and expressions.
+* **Machine code**: address, bytes, label and instruction for every line; the
+  line about to run is marked, the one just run is tinted.
+* **Registers & flags**: A, B, C, D, E, H, L as glowing seven-segment hex digits
+  with their 8 bit lamps and decimal value; SP and PC as 16-bit digits; the five
+  flags S Z AC P CY as amber lamps; a memory bar with the address just read or
+  written. A register that changed flashes, and an arrow with a moving dot shows
+  where the data came from and where it went (B → A for `ADD B`, A → M for `STA`).
+* **Timeline**: ⏮ ◀ ▶ ▶| ⏭, a slider and *Step n of N*. ▶ plays one
+  instruction per second (speed 0.5× to 10×); ◀ steps **back**: registers,
+  flags, memory and ports return to their previous values, the arrow runs in
+  reverse in amber. Keys: → step, ← back, space play/pause. Stepping back and
+  forward is exact because every step is recorded (up to 20 000 steps; a
+  program that never reaches `HLT` stops there with a note).
+* **What happened in this step**: the instruction with its bytes and address, a
+  one-line explanation in the current language with the other language under it
+  (`A ← A + B = 03H + 03H = 06H (flags: P=1)`, `Z = 0 → jump to AGAIN (0006H)`),
+  and the next instruction. T-states are counted.
+* **Memory**: 64 bytes around the address the program is using (it follows the
+  program), with the bytes written this step highlighted; click a byte to edit
+  it (input data for the program). **I/O ports**: every port the program uses
+  with its bits; click to set the value `IN` will read.
+* **Register experiments**: twelve programs with a description, preloaded data
+  and an expected result, from the lecture's multiply-by-repeated-addition
+  (3 × 4 with `ADD B` / `DCR C` / `JNZ`) to carry handling, largest number in
+  an array, bit counting, BCD conversion, a factorial with `CALL`/`RET`, a
+  reverse copy with two pointers, a counter on an output port and `PUSH`/`POP`.
+  **Check result** runs the student's program and compares A, memory or the
+  port with the expected values.
+
+The processor core is in `src/registers/` (instruction table, two-pass
+assembler, CPU with exact 8085 flag rules, timeline) and is tested in
+`tests/registers.test.ts`; it also runs in the browser demo, no compiler needed.
+
+## Layout: three full-size views
+
+The window opens maximised with three tabs under the header. **Board &
 experiments** shows the experiment list and card on one side and the workbench
 (Arduino Mega + breadboard) across the rest of the screen, with the wiring
 result, pin cards and plotter under it. **Code** shows the editor full height
 with the compiler output and Serial Monitor beside it. Verify / Upload / Stop
 sit in the tab bar and work from both tabs; a failed compile switches to the
-Code tab so the underlined error is visible. The chosen tab is remembered.
+Code tab so the underlined error is visible. **Registers** is the assembly
+lab above. The chosen tab is remembered.
 
 ## Status: Milestone 6 — Installer, offline check, teacher guide
 

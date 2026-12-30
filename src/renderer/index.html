@@ -54,6 +54,7 @@
         <div class="view-tabs" role="tablist">
           <button id="view-board" class="view-tab active" role="tab" aria-selected="true">🔌 <span data-i18n="viewBoard"></span></button>
           <button id="view-code" class="view-tab" role="tab" aria-selected="false">💻 <span data-i18n="viewCode"></span></button>
+          <button id="view-registers" class="view-tab" role="tab" aria-selected="false">🧮 <span data-i18n="viewRegisters"></span></button>
         </div>
         <div class="run-row">
           <button id="btn-verify" class="round" data-i18n-title="verify">✓</button>
@@ -182,6 +183,80 @@
               </span>
             </div>
             <pre id="serial" class="console serial" dir="ltr"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Registers: an 8-bit processor program stepped register by register (src/registers, registersUi.ts). -->
+      <section id="pane-registers" class="pane registers" hidden>
+        <div class="reg-col reg-left">
+          <div class="card reg-program-card">
+            <div class="card-head">
+              <span data-i18n="regProgram"></span>
+              <span class="row gap">
+                <button id="reg-load" class="small teal" data-i18n="regLoad"></button>
+                <button id="reg-new" class="small" data-i18n="regNew"></button>
+                <button id="reg-solution" class="small" data-i18n="regSolution"></button>
+              </span>
+            </div>
+            <div id="reg-editor" class="editor reg-editor" dir="ltr"></div>
+            <div id="reg-errors" class="reg-errors"></div>
+          </div>
+          <div class="card reg-listing-card">
+            <div class="card-head"><span data-i18n="regListing"></span><span class="hint" data-i18n="regListingHint"></span></div>
+            <div id="reg-listing" class="reg-listing" dir="ltr"></div>
+          </div>
+        </div>
+        <div class="reg-col reg-centre">
+          <div class="card reg-board-card">
+            <div class="card-head"><span data-i18n="regRegisters"></span><span id="reg-tstates" class="hint" dir="ltr"></span></div>
+            <div id="reg-board" class="reg-board"></div>
+          </div>
+          <div class="card reg-controls-card">
+            <div class="card-head"><span data-i18n="regExplain"></span></div>
+            <div id="reg-instr" class="reg-instr" dir="ltr"></div>
+            <div id="reg-explain" class="reg-explain"></div>
+            <div id="reg-explain-alt" class="reg-explain alt"></div>
+            <div id="reg-next" class="reg-next"></div>
+            <div class="reg-controls" dir="ltr">
+              <button id="reg-first" class="round" data-i18n-title="regFirst">⏮</button>
+              <button id="reg-back" class="round" data-i18n-title="regBack">◀</button>
+              <button id="reg-play" class="round primary big" data-i18n-title="regPlay">▶</button>
+              <button id="reg-fwd" class="round" data-i18n-title="regForward">▶|</button>
+              <button id="reg-last" class="round" data-i18n-title="regLast">⏭</button>
+              <input id="reg-slider" type="range" min="0" max="0" value="0" />
+              <span id="reg-step" class="reg-step"></span>
+              <label class="select-label"><span data-i18n="regSpeed"></span>
+                <select id="reg-speed">
+                  <option value="2000">0.5×</option>
+                  <option value="1000" selected>1 s</option>
+                  <option value="500">2×</option>
+                  <option value="250">4×</option>
+                  <option value="100">10×</option>
+                </select>
+              </label>
+            </div>
+            <div class="hint" data-i18n="regKeys"></div>
+          </div>
+        </div>
+        <div class="reg-col reg-right">
+          <div class="card reg-exp-card">
+            <div class="card-head"><span data-i18n="regExperiments"></span></div>
+            <ul id="reg-exp-list" class="exp-list"></ul>
+            <p id="reg-exp-desc" class="exp-desc"></p>
+            <div class="btn-row"><button id="reg-check" class="teal" data-i18n="regCheck"></button></div>
+            <div id="reg-check-out" class="reg-check"></div>
+          </div>
+          <div class="card reg-mem-card">
+            <div class="card-head">
+              <span data-i18n="regMemory"></span>
+              <label class="select-label"><span data-i18n="regGoto"></span> <input id="reg-goto" class="hex-input" value="2000" maxlength="4" dir="ltr" spellcheck="false" /><span dir="ltr">H</span></label>
+            </div>
+            <div id="reg-mem" class="reg-mem" dir="ltr"></div>
+          </div>
+          <div class="card reg-ports-card">
+            <div class="card-head"><span data-i18n="regPorts"></span></div>
+            <div id="reg-ports" class="reg-ports" dir="ltr"></div>
           </div>
         </div>
       </section>

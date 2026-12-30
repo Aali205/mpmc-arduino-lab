@@ -28,6 +28,7 @@ import { qrEncode, qrSvg } from '../shared/qr';
 import { WIRE_CSS } from './workbench/draw';
 import { WorkbenchStore } from './workbench/store';
 import { Workbench } from './workbench/workbench';
+import { setupRegisters } from './registersUi';
 
 declare global {
   interface Window {
@@ -566,30 +567,36 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-// ---------------------------------------------------------------- views: Board / Code
-type View = 'board' | 'code';
-const paneBoard = $('pane-board');
-const paneCode = $('pane-code');
-const tabBoard = $('view-board');
-const tabCode = $('view-code');
+// ---------------------------------------------------------------- views: Board / Code / Registers
+type View = 'board' | 'code' | 'registers';
+const VIEWS: Record<View, { pane: HTMLElement; tab: HTMLElement }> = {
+  board: { pane: $('pane-board'), tab: $('view-board') },
+  code: { pane: $('pane-code'), tab: $('view-code') },
+  registers: { pane: $('pane-registers'), tab: $('view-registers') },
+};
+const runRow = document.querySelector<HTMLElement>('.run-row')!;
 let view: View = 'board';
+const registers = setupRegisters(VIEWS.registers.pane);
 
-/** Show one full-size pane; the run buttons live in the view bar and work from both. */
+/** Show one full-size pane; the Arduino run buttons live in the view bar and work from Board and Code. */
 function setView(v: View): void {
   view = v;
-  const board = v === 'board';
-  paneBoard.hidden = !board;
-  paneCode.hidden = board;
-  tabBoard.classList.toggle('active', board);
-  tabCode.classList.toggle('active', !board);
-  tabBoard.setAttribute('aria-selected', String(board));
-  tabCode.setAttribute('aria-selected', String(!board));
+  for (const [k, { pane, tab }] of Object.entries(VIEWS)) {
+    const on = k === v;
+    pane.hidden = !on;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', String(on));
+  }
+  runRow.hidden = v === 'registers';
   localStorage.setItem('mpmc.view', v);
-  if (!board) editor.focus();
+  if (v === 'code') editor.focus();
+  if (v === 'registers') registers.shown();
 }
-tabBoard.addEventListener('click', () => setView('board'));
-tabCode.addEventListener('click', () => setView('code'));
-setView(localStorage.getItem('mpmc.view') === 'code' ? 'code' : 'board');
+for (const k of Object.keys(VIEWS) as View[]) VIEWS[k].tab.addEventListener('click', () => setView(k));
+{
+  const saved = localStorage.getItem('mpmc.view');
+  setView(saved === 'code' || saved === 'registers' ? saved : 'board');
+}
 
 // ---------------------------------------------------------------- pin cards + plotter
 interface Card {
@@ -1159,7 +1166,7 @@ $('btn-delete-exp').addEventListener('click', () => deleteCustom(currentId));
 if (import.meta.env.DEV) {
   (window as unknown as { __mpmc: unknown }).__mpmc = {
     store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam, setView, getView: () => view,
-    openCustomDialog, saveCustomDialog, deleteCustom, getCustoms: () => customs,
+    openCustomDialog, saveCustomDialog, deleteCustom, getCustoms: () => customs, registers,
   };
 }
 

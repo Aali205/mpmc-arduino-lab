@@ -5,7 +5,8 @@
 // floats, 6 live checker + compile error underlined, 7 Solution places wiring + code / exam settings,
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
 // experiment (create, reference wiring, edit, reload, delete), 10 an HC-SR04 module
-// experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial. Screenshots in .tmp/.
+// experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial,
+// 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
 //   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
@@ -582,6 +583,45 @@ const checks11 = {
 console.log('scenario 11 checks:', JSON.stringify(checks11));
 const ok11 = Object.values(checks11).every(Boolean);
 
+// --- Scenario 12: the Registers tab — assemble, run to the end, step back, memory edit, check
+await evaluate(`window.__mpmc.setView('registers'); window.__mpmc.registers.selectExperiment('r1'); window.__mpmc.registers.solution(); 0`);
+await sleep(300);
+const s12loaded = await evaluate(`(() => { const r = window.__mpmc.registers; const s = r.timeline.state(); return { runRowHidden: document.querySelector('.run-row').hidden, listing: document.querySelectorAll('#reg-listing .ll').length, next: s.next, assembled: document.getElementById('reg-errors').textContent }; })()`);
+await evaluate(`window.__mpmc.registers.goTo(3); window.__mpmc.registers.stepForward(); 0`);
+await sleep(400);
+const s12step = await evaluate(`(() => { const r = window.__mpmc.registers; const s = r.timeline.state(); return { a: s.regs.a, cursor: s.cursor, instr: document.getElementById('reg-instr').textContent, explain: document.getElementById('reg-explain').textContent, flows: document.querySelectorAll('#reg-board .flow').length, aDigits: [...document.querySelectorAll('#rg-A .seg.on')].length, nextRow: document.querySelector('#reg-listing .ll.next .src')?.textContent }; })()`);
+await screenshot('.tmp/smoke-registers-step.png');
+await evaluate(`window.__mpmc.registers.runToEnd(); 0`);
+await sleep(300);
+const s12end = await evaluate(`(() => { const r = window.__mpmc.registers; const s = r.timeline.state(); return { a: s.regs.a, z: s.regs.z, halted: s.halted, length: s.length, mem: r.timeline.cpu.mem[0x2100], memCell: document.querySelector('#reg-mem .mcell.written, #reg-mem .mcell.changed')?.textContent, memBase: document.getElementById('reg-goto').value, next: document.getElementById('reg-next').textContent }; })()`);
+await evaluate(`window.__mpmc.registers.stepBack(); window.__mpmc.registers.stepBack(); 0`);
+await sleep(300);
+const s12back = await evaluate(`(() => { const r = window.__mpmc.registers; const s = r.timeline.state(); return { cursor: s.cursor, mem: r.timeline.cpu.mem[0x2100], halted: s.halted, next: s.next?.text, backFlow: document.querySelectorAll('#reg-board .flow.back').length }; })()`);
+const s12check = await evaluate(`JSON.stringify(window.__mpmc.registers.check())`);
+await sleep(300);
+const s12checkUi = await evaluate(`({ out: document.getElementById('reg-check-out').textContent, done: document.querySelector('#reg-exp-list li.done') !== null })`);
+// play: two steps at 100 ms
+await evaluate(`(() => { const r = window.__mpmc.registers; r.goTo(0); r.timeline.setInterval(100); r.play(); return 0; })()`);
+await sleep(650);
+const s12play = await evaluate(`(() => { const r = window.__mpmc.registers; const playing = r.timeline.playing; const btn = document.getElementById('reg-play').textContent; r.pause(); return { playing, cursor: r.timeline.state().cursor, btn }; })()`);
+// an error line is reported with its number, in both languages
+await evaluate(`window.__mpmc.registers.setSource('MVI A,00H\\nMOV A,Q\\nHLT'); 0`);
+await sleep(500);
+const s12err = await evaluate(`({ errors: document.getElementById('reg-errors').textContent, loaded: window.__mpmc.registers.load().errors.length })`);
+await screenshot('.tmp/smoke-registers.png');
+console.log('scenario 12:', JSON.stringify({ s12loaded, s12step, s12end, s12back, s12check, s12checkUi, s12play, s12err }));
+const checks12 = {
+  loaded: s12loaded.runRowHidden === true && s12loaded.listing === 8 && s12loaded.next?.text === 'MVI A,00H' && /15 bytes/.test(s12loaded.assembled),
+  step4: s12step.a === 3 && s12step.cursor === 4 && /ADD B/.test(s12step.instr) && /A ← A \+ B = 00H \+ 03H = 03H/.test(s12step.explain) && s12step.flows >= 1 && s12step.nextRow?.trim().startsWith('DCR C'),
+  end: s12end.a === 12 && s12end.z === 1 && s12end.halted && s12end.length === 17 && s12end.mem === 12 && s12end.memCell === '0C' && s12end.memBase === '2100' && /HLT/.test(s12end.next),
+  back: s12back.cursor === 15 && s12back.mem === 0 && !s12back.halted && s12back.next === 'STA 2100H' && s12back.backFlow >= 1,
+  check: /"ok":true/.test(s12check) && /A = 0CH/.test(s12checkUi.out) && s12checkUi.done,
+  play: s12play.playing && s12play.cursor >= 3 && s12play.cursor <= 8 && s12play.btn === '⏸',
+  error: /line 2/.test(s12err.errors) && /السطر 2/.test(s12err.errors) === false && s12err.loaded === 1,
+};
+console.log('scenario 12 checks:', JSON.stringify(checks12));
+const ok12 = Object.values(checks12).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -591,8 +631,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.
