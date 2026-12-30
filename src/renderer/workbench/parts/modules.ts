@@ -494,7 +494,9 @@ function renderFace(g: SVGGElement, p: Part, box: Box, pts: Pt[], vis: PartVisua
       const con = !!r['connected'];
       g.append(el('rect', { x: inner.x + 4, y: inner.y + 2, width: inner.w - 8, height: inner.h - 4, rx: 3, fill: '#1e6fd0' }));
       g.append(el('circle', { cx: inner.x + 12, cy: inner.y + inner.h / 2, r: 3, fill: con ? '#e03b3b' : '#4a1a1a', class: con ? 'blink' : '' }));
-      text(g, box.x + box.w / 2 + 6, inner.y + inner.h / 2 + 4, con ? 'CONNECTED' : 'pairing…', 'mod-text centred');
+      // the Bluetooth name the student gave it (what the phone app shows), then the link state
+      text(g, box.x + box.w / 2 + 6, inner.y + inner.h / 2 - 2, String(p.params['name'] ?? 'HC-05').slice(0, 14), 'mod-text centred mono');
+      text(g, box.x + box.w / 2 + 6, inner.y + inner.h / 2 + 8, con ? 'CONNECTED' : 'pairing…', 'mod-text centred');
       break;
     }
     case 'clock-gen':

@@ -292,6 +292,12 @@ button.danger:hover { background: #7f1d1d; }
 .hdr-13 {
   fill: #ffb347;
 }
+.hdr-col.left {
+  text-anchor: end;
+}
+.hdr-col.right {
+  text-anchor: start;
+}
 .hdr-serial {
   fill: #7fd4ff;
 }
@@ -570,6 +576,12 @@ button.danger:hover { background: #7f1d1d; }
 /* phone-app QR code: small in the header, big in a popup */
 .qr-btn { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; }
 .qr-btn #qr-mini svg { display: block; width: 32px; height: 32px; border-radius: 4px; }
+.text-prompt { width: min(560px, 96vw); }
+.text-prompt-body { display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 22px; }
+.text-prompt-input { font: inherit; font-size: 18px; padding: 10px 12px; background: #0a1322; color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+.text-prompt-body .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.text-prompt-body button.teal { align-self: flex-end; padding: 8px 22px; }
+.ctl-text input[type=text] { font: inherit; padding: 4px 8px; background: #0a1322; color: var(--text); border: 1px solid var(--border); border-radius: 6px; width: 100%; }
 .qr-popup { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 28px 28px; overflow-y: auto; }
 .qr-popup svg { width: min(68vh, 88vw); height: auto; border-radius: 10px; background: #fff; }
 .qr-popup .hint { font-size: 16px; max-width: 720px; text-align: center; }

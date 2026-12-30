@@ -204,6 +204,7 @@ export const S = {
   savedTo: { en: 'Saved to: {p}', ar: 'حُفظ في: {p}' },
   saveFailed: { en: 'Could not save the result file: {m}', ar: 'تعذّر حفظ ملف النتيجة: {m}' },
   cancel: { en: 'Cancel', ar: 'إلغاء' },
+  ok: { en: 'OK', ar: 'موافق' },
   close: { en: 'Close', ar: 'إغلاق' },
   examAutoWireOff: { en: 'Auto-wire is disabled during the exam.', ar: 'التوصيل التلقائي معطّل أثناء الامتحان.' },
   examDiagramOff: { en: 'The circuit diagram is not available during the exam.', ar: 'المخطط الكهربائي غير متاح أثناء الامتحان.' },

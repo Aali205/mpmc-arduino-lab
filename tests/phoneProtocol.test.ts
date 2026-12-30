@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseControl, phoneSplitter } from '../src/shared/phoneProtocol';
+import { HC05_DEFAULT_NAME, cleanHc05Name, nameLine, parseControl, phoneSplitter } from '../src/shared/phoneProtocol';
 
 const bytes = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
 
@@ -35,5 +35,19 @@ describe('phone protocol: control lines vs. data for the HC-05', () => {
     feed('5\nx@y\n');
     expect(ctl).toEqual(['dist']);
     expect(String.fromCharCode(...data.flat())).toBe('x@y\n');
+  });
+});
+
+describe('HC-05 name → phone', () => {
+  it('cleans the student name to one printable line of at most 24 characters', () => {
+    expect(cleanHc05Name('  Ahmad\r\nBT  ')).toBe('Ahmad BT');
+    expect(cleanHc05Name('')).toBe(HC05_DEFAULT_NAME);
+    expect(cleanHc05Name(undefined)).toBe(HC05_DEFAULT_NAME);
+    expect(cleanHc05Name('x'.repeat(40))).toHaveLength(24);
+    expect(cleanHc05Name('علي ٢٠٢٦')).toBe('علي ٢٠٢٦');
+  });
+  it('builds the @name control line', () => {
+    expect(nameLine('Sara BT')).toBe('@name Sara BT\n');
+    expect(nameLine('\n')).toBe(`@name ${HC05_DEFAULT_NAME}\n`);
   });
 });

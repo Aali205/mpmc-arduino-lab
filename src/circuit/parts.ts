@@ -65,6 +65,8 @@ export interface OptionDef {
   key: string;
   label: Msg;
   values: { value: string | number; label: string }[];
+  /** free text instead of a list (HC-05 Bluetooth name) */
+  text?: { default: string; maxLength: number; hint: Msg };
 }
 
 export interface PartDef {

@@ -65,6 +65,14 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     private val terminal = StringBuilder()
     private var wasConnected = false
 
+    // Control lines from the PC ("@name …" at the start of a line) are not shown in the terminal.
+    private val rxCtrl = StringBuilder()
+    private var rxInCtrl = false
+    private var rxAtLineStart = true
+
+    /** The Bluetooth name the student gave the HC-05 on the bench (sent by the PC after @hello). */
+    private var labName: String? = null
+
     // ---- Bluetooth readiness: permissions first, then the adapter switched on ----
 
     private class PendingAction(val action: () -> Unit, val onFail: () -> Unit)
@@ -224,7 +232,12 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
             return
         }
         val labels: Array<CharSequence> = Array(devices.size) { i ->
-            "${deviceName(devices[i])}\n${devices[i].address}"
+            val saved = savedLabName(devices[i].address)
+            if (saved != null) {
+                getString(R.string.picker_named, saved, deviceName(devices[i])) + "\n" + devices[i].address
+            } else {
+                "${deviceName(devices[i])}\n${devices[i].address}"
+            }
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dialog_pick_title)
@@ -255,6 +268,19 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         link.connect(adapter, device)
     }
 
+    /** The HC-05 name last reported by this PC, so the picker lists the PC under the student's name. */
+    private fun savedLabName(address: String?): String? =
+        address?.let { prefs.getString(KEY_LAB_NAME + it, null)?.takeIf { n -> n.isNotBlank() } }
+
+    private fun connectedText(device: BluetoothDevice): String {
+        val name = labName ?: savedLabName(device.address)
+        return if (name != null) {
+            getString(R.string.status_connected_named, name, deviceName(device))
+        } else {
+            getString(R.string.status_connected, deviceName(device))
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun deviceName(device: BluetoothDevice): String {
         val name: String? = try {
@@ -269,13 +295,17 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
 
     override fun onConnecting(device: BluetoothDevice) {
         wasConnected = false
+        labName = null
+        rxCtrl.setLength(0)
+        rxInCtrl = false
+        rxAtLineStart = true
         tvStatus.text = getString(R.string.status_connecting, deviceName(device))
         btnDisconnect.isEnabled = true
     }
 
     override fun onConnected(device: BluetoothDevice) {
         wasConnected = true
-        tvStatus.text = getString(R.string.status_connected, deviceName(device))
+        tvStatus.text = connectedText(device)
         btnDisconnect.isEnabled = true
         link.send("@hello ${Build.MODEL} ${BuildConfig.VERSION_NAME}\n")
         handler.removeCallbacks(heartbeat)
@@ -295,7 +325,42 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     }
 
     override fun onReceived(text: String) {
-        appendTerminal(text)
+        val shown = StringBuilder(text.length)
+        for (ch in text) {
+            if (rxInCtrl) {
+                if (ch == '\n') {
+                    handleControl(rxCtrl.toString())
+                    rxCtrl.setLength(0)
+                    rxInCtrl = false
+                    rxAtLineStart = true
+                } else if (rxCtrl.length < 512) {
+                    rxCtrl.append(ch)
+                }
+                continue
+            }
+            if (rxAtLineStart && ch == '@') {
+                rxInCtrl = true
+                rxCtrl.setLength(0)
+                continue
+            }
+            rxAtLineStart = ch == '\n'
+            shown.append(ch)
+        }
+        if (shown.isNotEmpty()) appendTerminal(shown.toString())
+    }
+
+    /** A control line from the PC without its leading '@': "name <HC-05 name>". */
+    private fun handleControl(line: String) {
+        val parts = line.trim().split(Regex("\\s+"), limit = 2)
+        if (parts.firstOrNull() == "name") {
+            val name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+            labName = name
+            val device = link.device
+            if (device != null) {
+                prefs.edit().putString(KEY_LAB_NAME + device.address, name).apply()
+                if (link.isConnected) tvStatus.text = connectedText(device)
+            }
+        }
     }
 
     // ---- 2. Terminal ----
@@ -474,6 +539,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     companion object {
         private const val PREFS = "mpmc_phone"
         private const val KEY_LAST_DEVICE = "last_device"
+        private const val KEY_LAB_NAME = "hc05name_"
         private const val KEY_QUICK = "quick_"
         private val DEFAULT_QUICK = arrayOf("LED ON", "LED OFF", "1", "0", "A", "B")
         private const val TERMINAL_LIMIT = 4000

@@ -9,7 +9,7 @@ import { getLang, onLangChange, t, tm } from './i18n';
 import { LED_CSS, el, renderPart, renderStatic } from './workbench/draw';
 import { boardRect } from '../circuit/geometry';
 import type { BoardKind } from '../circuit/boards';
-import { choose, type ChoiceItem } from './chooser';
+import { askText, choose, type ChoiceItem } from './chooser';
 import { legEndpoints } from '../circuit/parts';
 import { endpointXY } from '../circuit/geometry';
 import type { Workbench } from './workbench/workbench';
@@ -75,6 +75,12 @@ function rememberKind(kind: string): void {
 async function askOptions(def: PartDef): Promise<PartParams | null> {
   const params: PartParams = {};
   for (const o of def.options ?? []) {
+    if (o.text) {
+      const v = await askText({ title: `${tm(def.label)} — ${tm(o.label)}`, value: o.text.default, maxLength: o.text.maxLength, hint: tm(o.text.hint) });
+      if (v === null) return null;
+      params[o.key] = v.trim() || o.text.default;
+      continue;
+    }
     const v = await choose<string | number>({
       title: `${tm(def.label)} — ${tm(o.label)}`,
       items: o.values.map((x) => ({
@@ -266,8 +272,43 @@ export function setupInspector(root: HTMLElement, store: WorkbenchStore, wb: Wor
       }
       body.appendChild(row);
     }
-    if (isBt) body.appendChild(terminal(p));
+    if (isBt) {
+      body.appendChild(nameRow(p, def));
+      body.appendChild(terminal(p));
+    }
     root.replaceChildren(head, body);
+  };
+
+  /** the HC-05's Bluetooth name: what the phone app shows; editable any time */
+  const nameRow = (p: Part, def: PartDef): HTMLElement => {
+    const o = def.options?.find((x) => x.text);
+    const row = document.createElement('label');
+    row.className = 'ctl ctl-text';
+    const name = document.createElement('span');
+    name.textContent = o ? tm(o.label) : 'name';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.dir = 'auto';
+    input.maxLength = o?.text?.maxLength ?? 24;
+    input.value = String(p.params['name'] ?? o?.text?.default ?? '');
+    input.title = o?.text ? tm(o.text.hint) : '';
+    const apply = (): void => {
+      const v = input.value.trim() || o?.text?.default || '';
+      if (v !== input.value) input.value = v;
+      if (v !== String(p.params['name'] ?? '')) store.setParam(p.id, 'name', v);
+    };
+    input.addEventListener('change', apply);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        apply();
+        input.blur();
+      }
+    });
+    const hint = document.createElement('b');
+    hint.textContent = '📱';
+    row.append(name, input, hint);
+    return row;
   };
 
   const terminal = (p: Part): HTMLElement => {

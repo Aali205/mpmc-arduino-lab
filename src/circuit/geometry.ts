@@ -151,9 +151,12 @@ function pinPositions(board: BoardKind): Map<string, { x: number; y: number }> {
   // top header(s): right-to-left like the real boards
   let x = r.x + r.width - 24;
   const y = r.y + 14;
-  let gndSeen = 0;
+  const seen = new Map<string, number>();
+  // a repeated name (GND, 5V) is drawn as GND, GND1, GND2 … (canonicalPinName maps them back)
   const put = (name: string, px: number, py: number): void => {
-    m!.set(name === 'GND' ? (gndSeen++ === 0 ? 'GND' : `GND${gndSeen - 1}`) : name, { x: px, y: py });
+    const k = seen.get(name) ?? 0;
+    seen.set(name, k + 1);
+    m!.set(k === 0 ? name : `${name}${k}`, { x: px, y: py });
   };
   for (const g of b.top) {
     for (const name of g.pins) {
@@ -171,6 +174,11 @@ function pinPositions(board: BoardKind): Map<string, { x: number; y: number }> {
       x += P;
     }
     x += P / 2;
+  }
+  // vertical columns: top → bottom
+  for (const c of b.columns ?? []) {
+    const cx = r.x + r.width - c.dx;
+    c.pins.forEach((name, i) => put(name, cx, r.y + c.dy + i * P));
   }
   pinPositionCache.set(board, m);
   return m;

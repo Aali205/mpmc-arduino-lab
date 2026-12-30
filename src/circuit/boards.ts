@@ -11,6 +11,18 @@ export interface HeaderGroup {
   pins: string[];
 }
 
+/** a vertical header column (the Mega's 22–53 double row, the Pro Mini's A4–A7), pins top→bottom */
+export interface HeaderColumn {
+  group: string;
+  pins: string[];
+  /** x of the column, measured from the board's right edge */
+  dx: number;
+  /** y of the first pin, measured from the board's top edge */
+  dy: number;
+  /** which side of the hole the label is printed on */
+  labels: 'left' | 'right';
+}
+
 export interface BoardDef {
   kind: BoardKind;
   name: string;
@@ -34,6 +46,10 @@ export interface BoardDef {
   /** header groups: 'top' groups run right-to-left like the real boards, 'bottom' left-to-right */
   top: HeaderGroup[];
   bottom: HeaderGroup[];
+  /** vertical header columns (top→bottom) */
+  columns?: HeaderColumn[];
+  /** silkscreen text when it differs from the pin's name (Pro Mini: 5V is printed VCC, VIN is RAW) */
+  pinLabels?: Record<string, string>;
   /** drawing size in bench units */
   width: number;
   height: number;
@@ -66,8 +82,13 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
       { group: 'analog-low', pins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'] },
       { group: 'analog-high', pins: ['A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15'] },
     ],
+    // the 2×18 header at the end of the board: 5V 5V / 22 23 / 24 25 … 52 53 / GND GND
+    columns: [
+      { group: 'digital-end-odd', dx: 18, dy: 44, labels: 'right', pins: ['5V', ...Array.from({ length: 16 }, (_, i) => `D${23 + 2 * i}`), 'GND'] },
+      { group: 'digital-end-even', dx: 30, dy: 44, labels: 'left', pins: ['5V', ...Array.from({ length: 16 }, (_, i) => `D${22 + 2 * i}`), 'GND'] },
+    ],
     width: 350,
-    height: 236,
+    height: 330,
     label: 'MEGA 2560',
     chip: 'ATmega2560',
   },
@@ -132,8 +153,14 @@ export const BOARDS: Record<BoardKind, BoardDef> = {
     serialLabels: { D0: 'RX', D1: 'TX' },
     top: [{ group: 'digital', pins: ['D1', 'D0', 'RESET', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'] }],
     bottom: [{ group: 'analog', pins: ['VIN', 'GND', 'RESET', '5V', 'A3', 'A2', 'A1', 'A0', 'D13', 'D12', 'D11', 'D10'] }],
+    // A4/A5 (I2C) and A6/A7 sit inboard on the real Pro Mini, as two pairs
+    columns: [
+      { group: 'analog-inner-a', dx: 52, dy: 52, labels: 'left', pins: ['A4', 'A6'] },
+      { group: 'analog-inner-b', dx: 40, dy: 52, labels: 'right', pins: ['A5', 'A7'] },
+    ],
+    pinLabels: { VIN: 'RAW', '5V': 'VCC' },
     width: 200,
-    height: 96,
+    height: 130,
     label: 'PRO MINI',
     chip: 'ATmega328P',
   },
@@ -146,10 +173,18 @@ export function boardDef(kind: BoardKind | undefined): BoardDef {
   return BOARDS[kind ?? DEFAULT_BOARD];
 }
 
-/** 'SDA' → 'D20' / 'A4'; 'GND1' → 'GND'; everything else unchanged */
+/** 'SDA' → 'D20' / 'A4'; 'GND1' / '5V1' (a header's second GND / 5V) → 'GND' / '5V'; everything else unchanged */
 export function canonicalPinName(name: string, board: BoardKind = DEFAULT_BOARD): string {
-  if (/^GND\d?$/.test(name)) return 'GND';
+  const dup = /^(GND|5V)\d$/.exec(name);
+  if (dup) return dup[1]!;
   return boardDef(board).aliases[name] ?? name;
+}
+
+/** the text printed on the silkscreen next to a header pin */
+export function pinSilkscreen(name: string, board: BoardKind = DEFAULT_BOARD): string {
+  const canon = canonicalPinName(name, board);
+  const base = /^(GND|5V)\d$/.test(name) ? canon : name;
+  return boardDef(board).pinLabels?.[base] ?? base.replace(/^D/, '');
 }
 
 /** 'RX0' / 'TX' … when a header pin is a hardware-serial line, else null */

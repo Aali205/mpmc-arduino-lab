@@ -11,7 +11,7 @@
  * to an HC-SR04 on the bench. Protocol: android/README.md.
  */
 import type { PhoneLinkState, PhonePort } from '../shared/ipc';
-import { phoneSplitter, type PhoneControl } from '../shared/phoneProtocol';
+import { type PhoneControl, cleanHc05Name, nameLine, phoneSplitter } from '../shared/phoneProtocol';
 import { onLangChange, t } from './i18n';
 import type { PartsUiHost } from './partsUi';
 import { WEB_DEMO } from './webBridge';
@@ -97,6 +97,7 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     switch (c.kind) {
       case 'hello':
         phoneName = c.name;
+        sendName();
         render();
         break;
       case 'sens': {
@@ -123,6 +124,21 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
       default:
         break;
     }
+  };
+  // ------------------------------------------------------------ the module's name → phone
+  const hc05Name = (): string => {
+    const id = hc05();
+    const p = id ? deps.store.circuit.parts.find((x) => x.id === id) : undefined;
+    return cleanHc05Name(p?.params['name']);
+  };
+  let sentName = '';
+  const sendName = (force = true): void => {
+    if (!link.open) return;
+    const name = hc05Name();
+    if (!force && name === sentName) return;
+    sentName = name;
+    const line = nameLine(name);
+    void bridge.phoneWrite(Array.from(new TextEncoder().encode(line))); // UTF-8: Arabic names travel intact
   };
   const setDistance = (m: number): void => {
     for (const id of partsOf('hc-sr04')) deps.wb.setControl(id, 'dist', Math.round(clamp(m * 100, 2, 400)));
@@ -330,7 +346,10 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
       render();
     }
   }, 1000);
-  deps.store.onChange(render);
+  deps.store.onChange(() => {
+    if (phoneConnected()) sendName(false); // renamed while the phone is on: tell it at once
+    render();
+  });
   onLangChange(render);
   render();
   if (!WEB_DEMO) void refreshPorts();

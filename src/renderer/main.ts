@@ -1,7 +1,7 @@
 // must come first: in a plain browser it installs window.mpmc before anything below uses it
 import { WEB_DEMO } from './webBridge';
 import '../circuit/catalog';
-import { BOARDS, BOARD_KINDS, boardDef, pinNameOf, type BoardKind } from '../circuit/boards';
+import { BOARDS, BOARD_KINDS, boardDef, canonicalPinName, pinNameOf, type BoardKind } from '../circuit/boards';
 import { hasDrawnPin } from '../circuit/geometry';
 import { checkWiring, OK_MESSAGE, type CheckReport } from '../circuit/checker';
 import { PART_DEFS, WIRE_COLORS, type Circuit, type PartParams } from '../circuit/parts';
@@ -409,7 +409,7 @@ boardSelect.addEventListener('change', () => {
   const kind = boardSelect.value as BoardKind;
   if (!BOARD_KINDS.includes(kind)) return;
   if (running) stopSim();
-  store.setBoard(kind, (name) => hasDrawnPin(name, kind) || /^GND\d?$/.test(name));
+  store.setBoard(kind, (name) => hasDrawnPin(name, kind) || hasDrawnPin(canonicalPinName(name, kind), kind));
   rebuildPinCards();
   renderCard();
   renderBoardButton();

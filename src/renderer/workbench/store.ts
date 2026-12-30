@@ -165,6 +165,16 @@ export class WorkbenchStore {
     return false;
   }
 
+  /** change one option of a placed part (HC-05 name …) */
+  setParam(id: string, key: string, value: string | number): boolean {
+    const p = this.part(id);
+    if (!p || p.params[key] === value) return false;
+    this.push();
+    p.params[key] = value;
+    this.emit();
+    return true;
+  }
+
   removePart(id: string): void {
     if (!this.part(id)) return;
     this.push();

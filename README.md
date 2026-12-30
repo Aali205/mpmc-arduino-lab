@@ -121,6 +121,25 @@ full-screen one: scanning it with the phone camera downloads the Android app
 students never need to type a link. The code is generated offline inside the
 app (`src/shared/qr.ts`, a small ISO 18004 encoder with its own round-trip test).
 
+### Each student's own Bluetooth name (0.7.2)
+
+When an HC-05 is added to the bench the lab asks for its *Bluetooth name* (the
+real module's `AT+NAME`; default `HC-05`), and the inspector lets the student
+change it any time. The name is printed on the module, and as soon as the phone
+connects the PC answers its `@hello` with `@name <name>` (`src/shared/phoneProtocol.ts`),
+so the phone app shows *Connected to "Ahmad" (the HC-05 on ALIS-PC)* and, from
+then on, lists that PC under the student's name in its paired-devices picker.
+Renaming while the phone is connected updates it at once.
+
+### Every pin of every board (0.7.2)
+
+`tests/boards.pins.test.ts` checks each board's drawn header against the real
+board: the Mega now has its 2×18 end header (22–53 with the 5V and GND pairs,
+`columns` in `src/circuit/boards.ts`), the Pro Mini its inboard A4–A7 (so I2C
+works on it) and the RAW / VCC silkscreen; a repeated 5V / GND is drawn as
+`5V1` / `GND2` and maps back to the power net. The parts catalogue was checked
+module by module against the real pinouts.
+
 
 ## Live error checking in the editor
 

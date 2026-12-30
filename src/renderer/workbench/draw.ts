@@ -3,7 +3,7 @@
  * wires and the placement ghost. Everything is positioned through
  * circuit/geometry so what is drawn is exactly what is connected.
  */
-import { boardDef, canonicalPinName, serialLabel, type BoardKind } from '../../circuit/boards';
+import { boardDef, canonicalPinName, pinSilkscreen, serialLabel, type BoardKind } from '../../circuit/boards';
 import {
   BB_COLS,
   BB_ROWS,
@@ -77,13 +77,15 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   }
   const chipW = board === 'mega' ? 120 : board === 'uno' ? 90 : 46;
   const chipH = small ? 30 : 56;
-  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : 100);
+  const chipX = R.x + (board === 'mega' ? 120 : board === 'uno' ? 95 : board === 'promini' ? 92 : 100);
   const chipY = R.y + R.height / 2 - chipH / 2 + (small ? 0 : 4);
   mega.append(el('rect', { x: chipX, y: chipY, width: chipW, height: chipH, rx: 3, class: 'mega-chip' }));
   mega.append(el('text', { x: chipX + chipW / 2, y: chipY + chipH / 2 + 4, class: 'mega-chip-label' }, b.chip));
-  mega.append(el('text', { x: R.x + (small ? 24 : 60), y: chipY + chipH / 2 + 4 + (small ? 0 : 36), class: 'mega-brand' }, b.label));
+  // the brand: beside the chip, except on the Pro Mini where the inboard A4–A7 take that room
+  if (board === 'promini') mega.append(el('text', { x: chipX, y: chipY + chipH + 10, class: 'mega-brand' }, b.label));
+  else mega.append(el('text', { x: R.x + (small ? 24 : 60), y: chipY + chipH / 2 + 4 + (small ? 0 : 36), class: 'mega-brand' }, b.label));
   // on-board LED L (pin 13) and ON LED
-  const ledX = small ? R.x + 60 : R.x + R.width - 100;
+  const ledX = board === 'promini' ? R.x + 30 : small ? R.x + 60 : R.x + R.width - 100;
   const ledY = small ? R.y + R.height / 2 - 12 : R.y + 50;
   mega.append(el('circle', { cx: ledX, cy: ledY, r: 3.5, class: 'mega-led13', id: 'mega-led13' }));
   mega.append(el('text', { x: ledX + 8, y: ledY + 3, class: 'mega-tiny' }, 'L'));
@@ -98,25 +100,48 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
   // header strips
   const topPins = b.top.flatMap((g) => g.pins);
   const botPins = b.bottom.flatMap((g) => g.pins);
+  // the header names as drawn (a repeated GND / 5V is GND1, 5V1 …), in header order
+  const drawnNames = (names: string[]): string[] => {
+    const seen = new Map<string, number>();
+    return names.map((n) => {
+      const k = seen.get(n) ?? 0;
+      seen.set(n, k + 1);
+      return k === 0 ? n : `${n}${k}`;
+    });
+  };
+  const allRows = drawnNames([...topPins, ...botPins, ...(b.columns ?? []).flatMap((c) => c.pins)]);
   const strip = (names: string[], y: number): void => {
-    const xs = names.map((n, i) => pinXY(gndAlias(names, i), board).x);
+    const xs = names.map((n) => pinXY(n, board).x);
     const x0 = Math.min(...xs) - 8;
     const x1 = Math.max(...xs) + 8;
     mega.append(el('rect', { x: x0, y: y - 8, width: x1 - x0, height: 16, class: 'mega-header' }));
   };
-  strip(topPins, R.y + 14);
-  strip(botPins, R.y + R.height - 14);
+  strip(allRows.slice(0, topPins.length), R.y + 14);
+  strip(allRows.slice(topPins.length, topPins.length + botPins.length), R.y + R.height - 14);
+  let colStart = topPins.length + botPins.length;
+  const columnOf = new Map<string, 'left' | 'right'>();
+  for (const c of b.columns ?? []) {
+    const names = allRows.slice(colStart, colStart + c.pins.length);
+    colStart += c.pins.length;
+    const ys = names.map((n) => pinXY(n, board).y);
+    const x = pinXY(names[0]!, board).x;
+    mega.append(el('rect', { x: x - 8, y: Math.min(...ys) - 8, width: 16, height: Math.max(...ys) - Math.min(...ys) + 16, class: 'mega-header' }));
+    for (const n of names) columnOf.set(n, c.labels);
+  }
   for (const name of drawnPins(board)) {
     const { x, y } = pinXY(name, board);
     const canon = canonicalPinName(name, board);
-    const label = /^GND\d$/.test(name) ? 'GND' : name.replace(/^D/, '');
+    const label = pinSilkscreen(name, board);
     const isTop = y < R.y + R.height / 2;
     const g = el('g', { class: 'hdr-pin', 'data-ep': `p:${name}` });
     g.append(el('rect', { x: x - 4, y: y - 4, width: 8, height: 8, class: 'hdr-hole' }));
     const serial = serialLabel(name, board);
-    const title = /^GND\d$/.test(name) ? 'GND' : name === canon ? name : `${name} (${canon})`;
+    const title = name === canon ? name : `${name} (${canon})`;
     g.append(el('title', {}, serial ? `${title} - ${serial}, ${serialPortName(serial)}` : title));
-    const t = el('text', { class: 'hdr-label', transform: `translate(${x + 2.5} ${isTop ? y + 12 : y - 12}) rotate(${isTop ? 90 : -90})` }, label);
+    const side = columnOf.get(name);
+    const t = side
+      ? el('text', { class: `hdr-label hdr-col ${side}`, x: side === 'right' ? x + 7 : x - 7, y: y + 3 }, label)
+      : el('text', { class: 'hdr-label', transform: `translate(${x + 2.5} ${isTop ? y + 12 : y - 12}) rotate(${isTop ? 90 : -90})` }, label);
     if (label === '13') t.classList.add('hdr-13');
     // the silkscreen prints the UART role beside the number: "0 RX0", "1 TX0", "18 TX1" …
     if (serial) t.append(el('tspan', { class: 'hdr-serial', dx: 3 }, serial));
@@ -179,13 +204,6 @@ export function renderStatic(layer: SVGGElement, board: BoardKind): void {
 function serialPortName(label: string): string {
   const n = label.replace(/^[RT]X/, '');
   return n === '' || n === '0' ? 'Serial' : `Serial${n}`;
-}
-
-/** the n-th GND in a header list is drawn as GND, GND1, GND2 … */
-function gndAlias(names: string[], i: number): string {
-  if (names[i] !== 'GND') return names[i]!;
-  const k = names.slice(0, i).filter((n) => n === 'GND').length;
-  return k === 0 ? 'GND' : `GND${k}`;
 }
 
 function railPowerWire(a: { x: number; y: number }, b: { x: number; y: number }, color: string): SVGPathElement {

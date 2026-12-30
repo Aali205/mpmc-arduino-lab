@@ -8,6 +8,8 @@
     <string name="status_disconnected">Disconnected</string>
     <string name="status_connecting">Connecting to %1$s…</string>
     <string name="status_connected">Connected to %1$s</string>
+    <string name="status_connected_named">Connected to “%1$s” (the HC-05 on %2$s)</string>
+    <string name="picker_named">“%1$s” — %2$s</string>
     <string name="status_lost">Connection lost: %1$s</string>
     <string name="btn_pick_device">Paired devices…</string>
     <string name="btn_connect_last">Connect to last</string>

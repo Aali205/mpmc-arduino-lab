@@ -27,6 +27,74 @@ export interface ChooserOptions<T> {
 
 let open: HTMLElement | null = null;
 
+export interface TextPromptOptions {
+  title: string;
+  value: string;
+  maxLength: number;
+  hint?: string;
+}
+
+/** a one-line text prompt in the same full-screen style; resolves null on cancel */
+export function askText(opts: TextPromptOptions): Promise<string | null> {
+  closeChooser();
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'chooser';
+    overlay.setAttribute('role', 'dialog');
+    const panel = document.createElement('div');
+    panel.className = 'chooser-panel text-prompt';
+    const head = document.createElement('div');
+    head.className = 'chooser-head';
+    const title = document.createElement('h2');
+    title.textContent = opts.title;
+    const close = document.createElement('button');
+    close.className = 'chooser-close';
+    close.title = t('cancel');
+    close.textContent = '✕';
+    head.append(title, close);
+    const body = document.createElement('div');
+    body.className = 'text-prompt-body';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = opts.maxLength;
+    input.value = opts.value;
+    input.className = 'text-prompt-input';
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = opts.hint ?? '';
+    const ok = document.createElement('button');
+    ok.className = 'teal';
+    ok.textContent = t('ok');
+    body.append(input, hint, ok);
+    const finish = (v: string | null): void => {
+      closeChooser();
+      window.removeEventListener('keydown', onKey);
+      resolve(v);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(null);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(input.value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    close.addEventListener('click', () => finish(null));
+    ok.addEventListener('click', () => finish(input.value));
+    overlay.addEventListener('mousedown', (e) => {
+      if (e.target === overlay) finish(null);
+    });
+    panel.append(head, body);
+    overlay.append(panel);
+    document.body.appendChild(overlay);
+    open = overlay;
+    input.focus();
+    input.select();
+  });
+}
+
 export function closeChooser(): void {
   open?.remove();
   open = null;

@@ -8,7 +8,32 @@
  *   @hb
  *   @sens ax ay az gx gy gz lux db      (g, g, g, °/s ×3, lux, 0..100)
  *   @dist <metres>
+ *
+ * The one control line the lab sends to the phone (answering @hello, and
+ * again whenever the student renames the module):
+ *
+ *   @name <HC-05 name>                  the phone shows it and lists the PC under it
  */
+
+/** what a fresh HC-05 is called (the real module's factory name) */
+export const HC05_DEFAULT_NAME = 'HC-05';
+export const HC05_NAME_MAX = 24;
+
+/** a student's HC-05 name as it may travel on the link: one line, printable, at most 24 characters */
+export function cleanHc05Name(raw: unknown): string {
+  const s = String(raw ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, HC05_NAME_MAX)
+    .trim();
+  return s || HC05_DEFAULT_NAME;
+}
+
+/** the control line that tells the phone the module's name */
+export function nameLine(name: unknown): string {
+  return `@name ${cleanHc05Name(name)}\n`;
+}
 export type PhoneControl =
   | { kind: 'hello'; name: string; version: string }
   | { kind: 'hb' }

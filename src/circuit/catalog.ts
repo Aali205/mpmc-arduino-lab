@@ -3,6 +3,7 @@
  * modelled on the Wokwi parts list. Importing this module registers them.
  * Behaviours live in src/sim/modules, drawings in src/renderer/workbench/parts.
  */
+import { HC05_DEFAULT_NAME, HC05_NAME_MAX } from '../shared/phoneProtocol';
 import { dipLegs, registerParts, rowLegs, type ControlDef, type Msg, type PartDef } from './parts';
 
 const m = (en: string, ar: string): Msg => ({ en, ar });
@@ -438,6 +439,18 @@ export const CATALOG: PartDef[] = [
     label: m('HC-05 Bluetooth module', 'وحدة بلوتوث HC-05'),
     legs: rowLegs(['STATE', 'RXD', 'TXD', 'GND', 'VCC', 'EN']),
     internalShorts: [],
+    options: [
+      {
+        key: 'name',
+        label: m('Bluetooth name', 'اسم البلوتوث'),
+        values: [],
+        text: {
+          default: HC05_DEFAULT_NAME,
+          maxLength: HC05_NAME_MAX,
+          hint: m('The name the phone app shows for this module (like AT+NAME on a real HC-05). Each student can use their own.', 'الاسم الذي يعرضه تطبيق الهاتف لهذه الوحدة (مثل AT+NAME في HC-05 الحقيقي). كل طالب يضع اسمه.'),
+        },
+      },
+    ],
     module: { vcc: 'VCC', gnd: 'GND' },
     hint: m('serial at 9600 baud; the phone terminal panel sends and receives text', 'اتصال تسلسلي 9600؛ لوحة الهاتف ترسل النص وتستقبله'),
   },

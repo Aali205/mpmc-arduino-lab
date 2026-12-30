@@ -65,7 +65,12 @@ space-separated.
 | `@dist <meters>` | on slider change, at most 5× per second, and once after connecting | simulated HC-SR04 distance, 0.10 .. 5.00 m |
 | anything else | user text, quick buttons | raw bytes for the HC-05 RX, newline appended |
 
-Received bytes are shown in the terminal as UTF-8 text as they arrive.
+Received bytes are shown in the terminal as UTF-8 text as they arrive, except
+control lines from the PC (a line starting with `@`), which the app handles itself:
+
+| Line from the PC | When | Meaning |
+|---|---|---|
+| `@name <HC-05 name>` | answering `@hello`, and again when the student renames the module | the Bluetooth name given to the HC-05 on the bench; shown as *Connected to "name" (the HC-05 on PC)* and remembered per PC, so the paired-devices picker lists the PC under that name |
 
 Bluetooth details: SPP UUID `00001101-0000-1000-8000-00805F9B34FB`; the LE beacon
 advertises the 128-bit service UUID `4d504d43-4c61-4b00-8000-000000000001`
@@ -127,6 +132,9 @@ the sound level. Nothing leaves the phone except over the Bluetooth link to the 
 | `@sens <ax> <ay> <az> <gx> <gy> <gz> <lux> <db>` | 10 مرات في الثانية أثناء البث | التسارع بوحدة g، الدوران بالدرجة/ثانية، الإضاءة باللوكس (0 إن لم يوجد حساس)، مستوى الصوت 0..100 (0 إن رُفض الإذن) |
 | `@dist <meters>` | عند تحريك المنزلق (5 مرات في الثانية كحد أقصى) ومرة بعد الاتصال | مسافة HC-SR04 المحاكاة من 0.10 إلى 5.00 م |
 | أي شيء آخر | نص المستخدم والأزرار السريعة | بايتات خام إلى HC-05 مع سطر جديد |
+
+ومن الكمبيوتر إلى الهاتف سطر تحكم واحد: `@name <اسم HC-05>` بعد `@hello` وعند كل تغيير
+للاسم؛ يعرضه التطبيق في حالة الاتصال ويحفظه لكل كمبيوتر فتظهر الأجهزة المقترنة باسم الطالب.
 
 معرّف SPP: `00001101-0000-1000-8000-00805F9B34FB`؛ معرّف خدمة إشارة BLE:
 `4d504d43-4c61-4b00-8000-000000000001`. لا يغادر أي شيء الهاتف إلا عبر وصلة البلوتوث إلى الحاسوب.
