@@ -5,6 +5,7 @@
  */
 import type { Circuit } from '../circuit/parts';
 import type { Experiment, ExperimentPin } from './catalog';
+import type { SchematicDoc } from '../circuit/schematicDoc';
 
 /** ids below this are the built-in course experiments */
 export const CUSTOM_ID_BASE = 101;
@@ -15,6 +16,8 @@ export interface CustomExperiment extends Experiment {
   referenceCircuit?: Circuit;
   /** sketch saved by the author; shown by the Solution button (teacher unlocked) */
   solution?: string;
+  /** circuit diagram drawn by the author in the schematic editor */
+  schematic?: SchematicDoc;
   createdAt: string;
 }
 

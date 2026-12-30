@@ -94,6 +94,19 @@ expected value as correct or not. **Solution** loads the reference program.
 Assembler errors show under the editor with the line number. Nothing here needs
 the Arduino toolchain, so it also works in the browser demo.
 
+## 3d. Drawing the diagram of a custom experiment
+
+A custom experiment (made with **+ New experiment**) has no ready diagram, so its
+**Circuit diagram** button opens a full-screen editor instead: standard symbols
+on the side (Arduino box with editable pin names, module box, resistor, LED,
+diode, capacitor, button, switch, potentiometer, LDR, buzzer, lamp, motor, NPN
+transistor, battery, 5V, GND, junction, text) and a grid canvas. Click a symbol
+to add it, drag it into place, `R` rotates, double-click edits its label (and
+the pin names of an Arduino or module box), click a terminal (or press `W`) to
+start a wire and click each corner, double-click or Enter to finish, `Delete`
+removes, `Ctrl+Z` undoes. **Save diagram** keeps it with the experiment on that
+PC; the button then shows the diagram with an **Edit diagram** button.
+
 ## 4. Solutions and the Teacher button
 
 Every built-in experiment has a full solution. The **Solution (wiring + code)**
@@ -227,6 +240,17 @@ HX711، تسارع MPU6050، البطاقة على قارئ RFID، طرفية ا
 النتيجة** يشغّل برنامج الطالب ويبلّغ عن كل قيمة متوقعة إن كانت صحيحة أم لا.
 **الحل** يحمّل البرنامج المرجعي. أخطاء المجمّع تظهر أسفل المحرر مع رقم السطر.
 لا شيء هنا يحتاج أدوات الأردوينو، لذا يعمل أيضاً في النسخة المتصفحية.
+
+## ٣د. رسم المخطط الكهربائي لتجربة مخصصة
+
+التجربة المخصصة (المضافة بزر **+ تجربة جديدة**) ليس لها مخطط جاهز، لذا يفتح
+زر **المخطط الكهربائي** فيها محرّراً بملء الشاشة: رموز قياسية في الجانب
+(أردوينو بأرجل قابلة للتعديل، وحدة، مقاومة، ليد، ديود، مكثف، زر، مفتاح، مقاومة
+متغيرة، LDR، بازر، مصباح، محرك، ترانزستور NPN، بطارية، 5V، GND، نقطة وصل، نص)
+ولوحة بشبكة. انقر الرمز لإضافته واسحبه إلى مكانه، R للتدوير، نقرة مزدوجة لتعديل
+تسميته (وأسماء أرجل الأردوينو أو الوحدة)، انقر طرفاً (أو اضغط W) لبدء سلك ثم انقر
+كل زاوية ونقرة مزدوجة أو Enter للإنهاء، Delete للحذف وCtrl+Z للتراجع. **حفظ
+المخطط** يحفظه مع التجربة على هذا الجهاز، ويعرضه الزر بعدها مع زر **تعديل المخطط**.
 
 ## ٤. الحلول وزر المدرّس
 

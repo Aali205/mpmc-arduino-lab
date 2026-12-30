@@ -173,6 +173,29 @@ check or schematic and are not part of exam mode. Edit / delete from the card.
 آخر صف في قائمة التجارب **+ تجربة جديدة** يفتح نموذجاً يصف فيه الطالب أو المدرّس
 تجربته الخاصة، فتُضاف إلى القائمة بكود ولوحة توصيل خاصين بها وتُحفظ على الجهاز.
 
+### Drawing the diagram of a custom experiment (0.9)
+
+A custom experiment has no ready-made diagram, so its **Circuit diagram** button
+opens a full-screen schematic editor (`src/renderer/schematicEditor.ts`): a
+palette of standard symbols (Arduino box with editable pin names, module/IC box,
+resistor, LED, diode, capacitor, push button, switch, potentiometer, LDR, buzzer,
+lamp, motor, NPN transistor, battery, 5V, GND, junction, text) on the side and a
+grid canvas. Click a symbol to add it, drag it into place (snaps to the grid),
+`R` rotates, double-click edits the label (and pins / LED colour), `W` or a click
+on a terminal starts a wire that goes from click to click and snaps to
+terminals, `Delete` removes, `Ctrl+Z` / `Ctrl+Y` undo and redo. **Save diagram**
+stores it with the experiment (`schematic` on the custom experiment,
+`src/circuit/schematicDoc.ts` is the model and `schematicDraw.ts` draws it with
+the same symbol style as the built-in diagrams); from then on the button shows
+the diagram with an **Edit diagram** button, exactly like a built-in experiment.
+
+التجربة المخصصة ليس لها مخطط جاهز، لذا يفتح زر **المخطط الكهربائي** فيها
+محرّراً بملء الشاشة: رموز قياسية في الجانب (أردوينو بأرجل قابلة للتعديل، وحدة،
+مقاومة، ليد، ديود، مكثف، زر، مفتاح، مقاومة متغيرة، LDR، بازر، مصباح، محرك،
+ترانزستور، بطارية، 5V، GND، نقطة وصل، نص) ولوحة بشبكة. انقر الرمز لإضافته
+واسحبه، R للتدوير، نقرة مزدوجة للتسمية، W أو نقرة على طرف لبدء سلك، ثم **حفظ
+المخطط** فيُعرض بعدها كمخطط التجربة مع زر **تعديل المخطط**.
+
 ## Registers tab: an 8-bit processor, one step at a time (0.8)
 
 <a id="registers"></a>

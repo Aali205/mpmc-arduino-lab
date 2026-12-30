@@ -6,6 +6,7 @@
 // 8 exam mode (restricted UI, timer, result file), 9 a student-made
 // experiment (create, reference wiring, edit, reload, delete), 10 an HC-SR04 module
 // experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial,
+// 13 a custom experiment's hand-drawn circuit diagram (editor, drag, wire, save, reopen),
 // 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
@@ -517,7 +518,7 @@ const checks9 = {
   created: !s9.open && s9.rows === BUILTIN + 2 && s9.activeNo === String(BUILTIN + 1) && s9.activeTitle === 'Press counter' && s9.num === String(BUILTIN + 1) && s9.title === 'Press counter',
   pins: s9.pins === 'D2 (button), D13 (LED), A0 (pot)',
   freshExperiment: s9.template.includes(`${BUILTIN + 1}: Press counter`) && s9.bench === 0 && s9.badge === 'custom' && s9.tab === 'sketch_press_counter_101.ino',
-  restricted: s9.checkDisabled && s9.diagramDisabled && s9.editShown && s9.saved === 1 && s9.refParts === 2,
+  restricted: s9.checkDisabled && !s9.diagramDisabled && s9.editShown && s9.saved === 1 && s9.refParts === 2,
   autoWire: s9auto.bench === 2 && /Reference wiring placed/.test(s9auto.msg),
   edit: /Edit experiment/.test(s9edit.heading) && s9edit.titleEn === 'Press counter' && s9edit.pins === '2 button, 13 LED, A0 pot',
   reload: s9reload.rows === BUILTIN + 2 && s9reload.title === 'Press counter v2' && s9reload.num === String(BUILTIN + 1) && s9reload.sketch === '// my counter sketch' && s9reload.refParts === 2,
@@ -622,6 +623,91 @@ const checks12 = {
 console.log('scenario 12 checks:', JSON.stringify(checks12));
 const ok12 = Object.values(checks12).every(Boolean);
 
+// --- Scenario 13: a custom experiment gets its own hand-drawn circuit diagram
+await evaluate(`window.__mpmc.setView('board'); 0`);
+if (!(await evaluate(`window.__mpmc.getCustoms().length`))) {
+  await evaluate(`document.getElementById('exp-add').click(); 0`);
+  await sleep(300);
+  await evaluate(`document.getElementById('custom-title-en').value = 'Press counter'; document.getElementById('custom-pins').value = '2 button, 13 LED'; document.getElementById('btn-save-custom').click(); 0`);
+  await sleep(400);
+}
+const customId13 = await evaluate(`window.__mpmc.getCustoms()[0].id`);
+await evaluate(`window.__mpmc.selectExperiment(${customId13}); 0`);
+await sleep(300);
+const s13before = await evaluate(`({ enabled: !document.getElementById('btn-diagram').disabled, hasDoc: !!window.__mpmc.getCustoms()[0].schematic })`);
+// no diagram yet → the Diagram button opens the editor straight away
+await evaluate(`document.getElementById('btn-diagram').click(); 0`);
+await sleep(400);
+if (s13before.hasDoc) {
+  await evaluate(`document.getElementById('btn-edit-diagram').click(); 0`);
+  await sleep(300);
+  await evaluate(`document.getElementById('sch-clear').click(); 0`);
+}
+const s13open = await evaluate(`({ editor: !!document.querySelector('.sch-editor'), palette: document.querySelectorAll('.sch-pal').length })`);
+// add symbols like clicks on the palette would, then drag the LED with real pointer events and draw a wire with clicks
+await evaluate(`document.querySelector('.sch-pal[data-kind="arduino"]').click(); document.querySelector('.sch-pal[data-kind="resistor"]').click(); document.querySelector('.sch-pal[data-kind="led"]').click(); document.querySelector('.sch-pal[data-kind="gnd"]').click(); 0`);
+const s13drag = await evaluate(`(() => {
+  const h = window.__mpmc.schematic();
+  const led = h.doc().symbols.find(s => s.kind === 'led');
+  const ctm = document.querySelector('.sch-canvas svg').getScreenCTM();
+  const toClient = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(ctm); return { clientX: p.x, clientY: p.y }; };
+  const wrap = document.querySelector('.sch-canvas');
+  wrap.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ...toClient(led.x, led.y) }));
+  window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 0, ...toClient(led.x + 200, led.y + 100) }));
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, ...toClient(led.x + 200, led.y + 100) }));
+  const moved = h.doc().symbols.find(s => s.id === led.id);
+  return { dx: moved.x - led.x, dy: moved.y - led.y };
+})()`);
+const s13wire = await evaluate(`(() => {
+  const h = window.__mpmc.schematic();
+  const d = h.doc();
+  const r = d.symbols.find(s => s.kind === 'resistor');
+  const l = d.symbols.find(s => s.kind === 'led');
+  const ctm = document.querySelector('.sch-canvas svg').getScreenCTM();
+  const toClient = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(ctm); return { clientX: p.x, clientY: p.y }; };
+  const wrap = document.querySelector('.sch-canvas');
+  const click = (pt) => { wrap.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ...pt })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, ...pt })); };
+  click(toClient(r.x + 22, r.y + 1));   // the resistor's right terminal starts a wire
+  click(toClient(l.x - 20, r.y));       // corner
+  click(toClient(l.x - 19, l.y + 2));   // snaps to the LED anode
+  wrap.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, ...toClient(l.x - 20, l.y) }));
+  const w = h.doc().wires[0];
+  return { wires: h.doc().wires.length, start: w && w.points[0], end: w && w.points[w.points.length - 1], anode: { x: l.x - 20, y: l.y }, right: { x: r.x + 20, y: r.y } };
+})()`);
+await evaluate(`(() => { const h = window.__mpmc.schematic(); const g = h.doc().symbols.find(s => s.kind === 'gnd'); h.select(g.id); h.rotate(); h.rotate(); h.undo(); return 0; })()`);
+const s13rot = await evaluate(`window.__mpmc.schematic().doc().symbols.find(s => s.kind === 'gnd').rot`);
+await screenshot('.tmp/smoke-schematic-editor.png');
+await evaluate(`document.getElementById('sch-save').click(); 0`);
+await sleep(400);
+const s13saved = await evaluate(`({ editorGone: !document.querySelector('.sch-editor'), stored: (JSON.parse(localStorage.getItem('mpmc.custom'))[0].schematic || { symbols: [] }).symbols.length, shown: !document.getElementById('diagram').hidden && !!document.querySelector('#diagram svg.sch-doc'), editBtn: !!document.getElementById('btn-edit-diagram'), msg: document.getElementById('wiring-msgs').textContent })`);
+await screenshot('.tmp/smoke-schematic.png');
+// Edit reopens it with the saved content; Escape closes without changes; the button then toggles the diagram
+await evaluate(`document.getElementById('btn-edit-diagram').click(); 0`);
+await sleep(300);
+const s13reopen = await evaluate(`({ editor: !!document.querySelector('.sch-editor'), n: window.__mpmc.schematic().doc().symbols.length })`);
+await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); 0`);
+await sleep(200);
+const s13closed = await evaluate(`!document.querySelector('.sch-editor')`);
+await evaluate(`document.getElementById('btn-diagram').click(); 0`);
+const s13hidden = await evaluate(`document.getElementById('diagram').hidden`);
+await evaluate(`window.__mpmc.selectExperiment(2); document.getElementById('diagram').hidden = true; document.getElementById('btn-diagram').click(); 0`);
+const s13builtin = await evaluate(`!!document.querySelector('#diagram svg.schematic') && !document.querySelector('#diagram svg.sch-doc')`);
+await evaluate(`document.getElementById('diagram').hidden = true; 0`);
+const checks13 = {
+  buttonEnabledForCustom: s13before.enabled,
+  editorOpens: s13open.editor && s13open.palette === 19,
+  dragSnapped: s13drag.dx === 200 && s13drag.dy === 100,
+  wireSnapsToTerminals: s13wire.wires === 1 && s13wire.start.x === s13wire.right.x && s13wire.start.y === s13wire.right.y && s13wire.end.x === s13wire.anode.x && s13wire.end.y === s13wire.anode.y,
+  undoRevertsOneRotation: s13rot === 90,
+  savedAndShown: s13saved.editorGone && s13saved.stored === 4 && s13saved.shown && s13saved.editBtn && /saved|حُفظ/.test(s13saved.msg),
+  reopenKeepsContent: s13reopen.editor && s13reopen.n === 4 && s13closed,
+  toggles: s13hidden === true,
+  builtinUnchanged: s13builtin,
+};
+console.log('scenario 13:', JSON.stringify({ ...s13before, ...s13open, drag: s13drag, wire: s13wire, rot: s13rot, saved: s13saved, reopen: s13reopen }));
+console.log('scenario 13 checks:', JSON.stringify(checks13));
+const ok13 = Object.values(checks13).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -631,8 +717,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

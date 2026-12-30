@@ -21,6 +21,9 @@ import { choose } from './chooser';
 import { applyI18n, getLang, onLangChange, otherLang, setLang, t, tm, type Msg } from './i18n';
 import { PinPlotter } from './plotter';
 import { renderSchematic } from './schematic';
+import { renderSchematicDoc } from './schematicDraw';
+import { openSchematicEditor, type SchematicEditorHandle } from './schematicEditor';
+import { isEmptyDoc } from '../circuit/schematicDoc';
 import { setupPhoneLink } from './phoneLink';
 import { SOLUTIONS } from './solutions';
 import { PHONE_APK_RELEASE_URL, PHONE_APK_URL } from '../shared/links';
@@ -478,10 +481,45 @@ $('btn-check').addEventListener('click', () => {
     markProgress();
   }
 });
+/** the schematic editor while it is open (DEV handle for the smoke test) */
+let schematicEditor: SchematicEditorHandle | null = null;
+/** a custom experiment's own diagram: open the editor when it has none, else show it with an Edit button */
+function openCustomDiagram(e: CustomExperiment, edit = false): void {
+  if (edit || isEmptyDoc(e.schematic)) {
+    schematicEditor = openSchematicEditor({
+      title: t('schEditorTitle', { title: tm(e.title) }),
+      doc: e.schematic ?? null,
+      onSave: (doc) => {
+        e.schematic = doc;
+        customs = customs.map((c) => (c.id === e.id ? e : c));
+        saveCustoms();
+        setWiringMessage(t('schSaved'));
+        diagram.hidden = false;
+        showCustomDiagram(e);
+      },
+      onClose: () => {
+        schematicEditor = null;
+      },
+    });
+    return;
+  }
+  diagram.hidden = !diagram.hidden;
+  if (!diagram.hidden) showCustomDiagram(e);
+}
+function showCustomDiagram(e: CustomExperiment): void {
+  const edit = document.createElement('button');
+  edit.className = 'small sch-edit-btn';
+  edit.id = 'btn-edit-diagram';
+  edit.textContent = t('schEdit');
+  edit.addEventListener('click', () => openCustomDiagram(e, true));
+  diagram.replaceChildren(renderSchematicDoc(e.schematic!), edit);
+  diagram.scrollIntoView({ block: 'nearest' });
+}
 btnDiagram.addEventListener('click', () => {
   if (exam && !exam.config.allowDiagram) return;
-  if (isCustom(expById(currentId))) {
-    setWiringMessage(t('customNoDiagram'));
+  const e = expById(currentId);
+  if (isCustom(e)) {
+    openCustomDiagram(e);
     return;
   }
   diagram.hidden = !diagram.hidden;
@@ -878,8 +916,8 @@ function applyModeRestrictions(): void {
   const custom = isCustom(expById(currentId));
   btnAutowire.disabled = exam !== null;
   btnAutowire.title = exam ? t('examAutoWireOff') : custom ? t('customUseBench') : '';
-  btnDiagram.disabled = (exam !== null && !exam.config.allowDiagram) || custom;
-  btnDiagram.title = exam && !exam.config.allowDiagram ? t('examDiagramOff') : custom ? t('customNoDiagram') : '';
+  btnDiagram.disabled = exam !== null && !exam.config.allowDiagram;
+  btnDiagram.title = exam && !exam.config.allowDiagram ? t('examDiagramOff') : custom ? t('customDrawDiagram') : '';
   $<HTMLButtonElement>('btn-check').disabled = custom;
   $<HTMLButtonElement>('btn-check').title = custom ? t('customNoCheck') : '';
   btnExam.hidden = exam !== null;
@@ -1120,6 +1158,7 @@ function saveCustomDialog(): void {
     e.createdAt = existing.createdAt;
     if (existing.referenceCircuit) e.referenceCircuit = existing.referenceCircuit;
     if (existing.solution) e.solution = existing.solution;
+    if (existing.schematic) e.schematic = existing.schematic;
   }
   if ($<HTMLInputElement>('custom-use-bench').checked) e.referenceCircuit = structuredClone(store.circuit);
   if ($<HTMLInputElement>('custom-use-sketch').checked) e.solution = editor.getValue();
@@ -1166,7 +1205,7 @@ $('btn-delete-exp').addEventListener('click', () => deleteCustom(currentId));
 if (import.meta.env.DEV) {
   (window as unknown as { __mpmc: unknown }).__mpmc = {
     store, wb, idealWiring, selectExperiment, editor, beginExam, submitExam, getExam: () => exam, setView, getView: () => view,
-    openCustomDialog, saveCustomDialog, deleteCustom, getCustoms: () => customs, registers,
+    openCustomDialog, saveCustomDialog, deleteCustom, getCustoms: () => customs, registers, schematic: () => schematicEditor,
   };
 }
 
