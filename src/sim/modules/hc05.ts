@@ -1,16 +1,26 @@
 /**
- * HC-05 Bluetooth module: a transparent 9600-baud serial link to a "phone".
- * Bytes the sketch sends (Serial1 on a Mega, or SoftwareSerial on any pins)
- * appear in the phone terminal; what the user types in the terminal arrives
- * at the sketch. When the module's RXD is on the hardware TX1 pin the bus
- * routes bytes through the emulated USART1; otherwise the module decodes the
- * UART waveform on RXD and bit-bangs TXD itself.
+ * HC-05 Bluetooth module and ESP-01 WiFi module: a transparent 9600-baud
+ * serial link to a "phone". Bytes the sketch sends (Serial1 on a Mega, or
+ * SoftwareSerial on any pins) appear in the phone terminal; what the user
+ * types in the terminal (or the phone app sends over Bluetooth / WiFi)
+ * arrives at the sketch. When the module's RXD is on the hardware TX1 pin the
+ * bus routes bytes through the emulated USART1; otherwise the module decodes
+ * the UART waveform on RXD and bit-bangs TXD itself. The HC-05 also drives its
+ * STATE leg high while a phone is connected; the ESP-01 has no such leg.
  */
 import type { ModuleBehaviour, ModuleContext } from '../types';
 
 const BAUD = 9600;
 
 export function hc05(ctx: ModuleContext): ModuleBehaviour {
+  return serialBridge(ctx, 'STATE');
+}
+
+export function esp01(ctx: ModuleContext): ModuleBehaviour {
+  return serialBridge(ctx, null);
+}
+
+function serialBridge(ctx: ModuleContext, stateLeg: string | null): ModuleBehaviour {
   const us = ctx.cyclesPerUs;
   const bitCycles = (1e6 / BAUD) * us;
   let toPhone: number[] = [];
@@ -86,7 +96,7 @@ export function hc05(ctx: ModuleContext): ModuleBehaviour {
         if (ev.key === 'byte') fromPhone.push(ev.value & 0xff);
         else if (ev.key === 'connect') connected = ev.value >= 0.5;
       }
-      ctx.drive('STATE', connected ? 'high' : 'low');
+      if (stateLeg) ctx.drive(stateLeg, connected ? 'high' : 'low');
       pump();
       if (toPhone.length) {
         ctx.sendToUi('rx', toPhone);

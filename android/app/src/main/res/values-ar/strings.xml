@@ -2,6 +2,21 @@
 <resources>
     <string name="app_name">هاتف مختبر MPMC</string>
     <string name="app_subtitle">الطرف الهاتفي لمحاكي مختبر MPMC Arduino</string>
+    <string name="subtitle_bluetooth">واجهة البلوتوث — وحدة HC-05 على اللوح</string>
+    <string name="subtitle_wifi">واجهة الواي فاي — وحدة ESP-01 على اللوح</string>
+    <string name="badge_bluetooth">بلوتوث</string>
+    <string name="badge_wifi">واي فاي</string>
+    <string name="btn_change_mode">تغيير طريقة الاتصال</string>
+
+    <!-- شاشة الاختيار -->
+    <string name="chooser_question">كيف يتصل الأردوينو بالهاتف؟</string>
+    <string name="chooser_bluetooth">بلوتوث</string>
+    <string name="chooser_bluetooth_hint">الحاسوب (أو وحدة HC-05 حقيقية) مقترن بهذا الهاتف. الطرفية، الأزرار السريعة، الحساسات، ومنارة القرب.</string>
+    <string name="chooser_wifi">واي فاي</string>
+    <string name="chooser_wifi_hint">الهاتف والحاسوب على نفس شبكة الواي فاي: امسح رمز QR في لوحة 📱 بالمختبر أو اكتب عنوان الحاسوب. الطرفية، الأزرار السريعة، والحساسات.</string>
+    <string name="chooser_footer">يُحفظ اختيارك. زر «تغيير طريقة الاتصال» أعلى شاشة المختبر يعيدك إلى هنا.</string>
+    <string name="glyph_bluetooth">BT</string>
+    <string name="glyph_wifi">WiFi</string>
 
     <!-- بطاقة الاتصال -->
     <string name="title_connection">الاتصال بالحاسوب</string>
@@ -9,6 +24,16 @@
     <string name="status_connecting">جارٍ الاتصال بـ %1$s…</string>
     <string name="status_connected">متصل بـ %1$s</string>
     <string name="status_lost">انقطع الاتصال: %1$s</string>
+    <string name="status_connected_wifi">متصل بـ %1$s عبر الواي فاي</string>
+    <string name="status_connected_named_wifi">متصل بـ «%1$s» (وحدة ESP-01 على %2$s)</string>
+    <string name="title_connection_wifi">الاتصال بالحاسوب عبر الواي فاي</string>
+    <string name="hint_address">عنوان الحاسوب (من لوحة 📱)، مثل 192.168.1.5:7331</string>
+    <string name="btn_wifi_connect">اتصال</string>
+    <string name="btn_scan_qr">مسح رمز QR</string>
+    <string name="wifi_hint">على الحاسوب افتح لوحة 📱 الهاتف، اختر «واي فاي · الشبكة المحلية» وافتح الربط: تظهر لك العنوان ورمز QR.</string>
+    <string name="scan_prompt">وجّه الكاميرا نحو رمز QR في لوحة 📱 بالمختبر</string>
+    <string name="msg_bad_address">اكتب عنوان الحاسوب كما يظهر في لوحة 📱، مثل 192.168.1.5:7331</string>
+    <string name="msg_bad_qr">رمز QR هذا ليس عنوان مختبر: %1$s</string>
     <string name="btn_pick_device">الأجهزة المقترنة…</string>
     <string name="btn_connect_last">الاتصال بآخر جهاز</string>
     <string name="btn_disconnect">قطع الاتصال</string>
@@ -24,6 +49,7 @@
 
     <!-- بطاقة الطرفية -->
     <string name="title_terminal">الطرفية التسلسلية (HC-05)</string>
+    <string name="title_terminal_wifi">الطرفية التسلسلية (ESP-01 واي فاي)</string>
     <string name="hint_send">نص يُرسل إلى الأردوينو</string>
     <string name="btn_send">إرسال</string>
     <string name="btn_clear">مسح</string>

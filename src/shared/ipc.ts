@@ -86,12 +86,25 @@ export interface PhonePort {
   /** true for the Bluetooth *incoming* port (the one a phone connects to) */
   incoming: boolean;
   bluetooth: boolean;
+  /** the WiFi link (a TCP server on this PC's local network), not a serial port */
+  wifi?: boolean;
+}
+
+/** the WiFi link while it is open: what the phone app needs to find this PC */
+export interface PhoneWifiInfo {
+  port: number;
+  /** this PC's IPv4 addresses on the local networks, most likely one first */
+  addresses: string[];
+  /** the phone currently connected, if any */
+  client: string | null;
 }
 
 export interface PhoneLinkState {
   open: boolean;
   path: string | null;
   error: string | null;
+  /** set while the open link is the WiFi one */
+  wifi?: PhoneWifiInfo;
 }
 
 export interface MpmcBridge {

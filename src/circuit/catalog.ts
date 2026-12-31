@@ -454,6 +454,27 @@ export const CATALOG: PartDef[] = [
     module: { vcc: 'VCC', gnd: 'GND' },
     hint: m('serial at 9600 baud; the phone terminal panel sends and receives text', 'اتصال تسلسلي 9600؛ لوحة الهاتف ترسل النص وتستقبله'),
   },
+  {
+    kind: 'esp-01',
+    category: 'comm',
+    label: m('ESP-01 WiFi serial module', 'وحدة واي فاي تسلسلية ESP-01'),
+    legs: rowLegs(['RXD', 'TXD', 'GND', 'VCC']),
+    internalShorts: [],
+    options: [
+      {
+        key: 'name',
+        label: m('Module name', 'اسم الوحدة'),
+        values: [],
+        text: {
+          default: HC05_DEFAULT_NAME,
+          maxLength: HC05_NAME_MAX,
+          hint: m('The name the phone app shows for this module once it connects over WiFi.', 'الاسم الذي يعرضه تطبيق الهاتف لهذه الوحدة بعد الاتصال عبر الواي فاي.'),
+        },
+      },
+    ],
+    module: { vcc: 'VCC', gnd: 'GND' },
+    hint: m('serial at 9600 baud over the local WiFi; the phone app (WiFi front) or the terminal panel sends and receives text', 'اتصال تسلسلي 9600 عبر الواي فاي المحلي؛ تطبيق الهاتف (واجهة الواي فاي) أو لوحة الطرفية ترسل النص وتستقبله'),
+  },
   // ------------------------------------------------------------ logic
   { kind: 'gate-not', category: 'logic', label: m('NOT gate', 'بوابة NOT'), legs: rowLegs(['A', 'Y']), internalShorts: [], module: {} },
   { kind: 'gate-and', category: 'logic', label: m('AND gate', 'بوابة AND'), legs: rowLegs(['A', 'B', 'Y']), internalShorts: [], module: {} },

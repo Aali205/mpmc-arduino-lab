@@ -31,17 +31,27 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import java.util.Locale
 
 /**
- * The single screen: connection card, serial terminal, sensor streaming and
- * the BLE proximity beacon. Everything the app sends that starts with '@' is
- * a control line for the PC; everything else is raw text for the Arduino.
+ * The lab screen, in one of two fronts chosen on [ChooserActivity]:
+ *  - Bluetooth (blue): paired devices, the HC-05 on the bench, the BLE proximity beacon;
+ *  - WiFi (green): the PC's address or its QR code, the ESP-01 on the bench.
+ * Both share the terminal, the quick buttons and the sensor stream. Everything
+ * the app sends that starts with '@' is a control line for the PC; everything
+ * else is raw text for the Arduino.
  */
-class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Listener {
+class MainActivity : AppCompatActivity(), BluetoothLink.Listener, WifiLink.Listener, Advertiser.Listener {
 
     private lateinit var prefs: SharedPreferences
-    private lateinit var link: BluetoothLink
+    private lateinit var btLink: BluetoothLink
+    private lateinit var wifiLink: WifiLink
+
+    /** the link of this front */
+    private lateinit var link: Link
+    private var wifiMode = false
     private lateinit var streamer: SensorStreamer
     private lateinit var advertiser: Advertiser
     private val handler = Handler(Looper.getMainLooper())
@@ -52,6 +62,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     // Views
     private lateinit var tvStatus: TextView
     private lateinit var btnDisconnect: MaterialButton
+    private lateinit var etAddress: TextInputEditText
     private lateinit var terminalScroll: ScrollView
     private lateinit var tvTerminal: TextView
     private lateinit var etSend: TextInputEditText
@@ -70,7 +81,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     private var rxInCtrl = false
     private var rxAtLineStart = true
 
-    /** The Bluetooth name the student gave the HC-05 on the bench (sent by the PC after @hello). */
+    /** The name the student gave the HC-05 / ESP-01 on the bench (sent by the PC after @hello). */
     private var labName: String? = null
 
     // ---- Bluetooth readiness: permissions first, then the adapter switched on ----
@@ -108,6 +119,18 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
             if (granted) streamer.refreshMic() else toast(R.string.msg_mic_denied)
         }
 
+    /** The QR code shown in the PC's 📱 panel: "mpmc-lab://<address>:<port>". */
+    private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val text = result.contents ?: return@registerForActivityResult
+        val parsed = WifiLink.parseAddress(text)
+        if (parsed == null) {
+            toast(getString(R.string.msg_bad_qr, text.take(40)))
+        } else {
+            etAddress.setText("${parsed.first}:${parsed.second}")
+            connectWifi()
+        }
+    }
+
     // ---- Periodic work ----
 
     private val heartbeat = object : Runnable {
@@ -129,10 +152,16 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     // ---- Lifecycle ----
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: prefs.getString(KEY_MODE, null) ?: MODE_BLUETOOTH
+        wifiMode = mode == MODE_WIFI
+        // each front has its own colours: the theme must be set before the views exist
+        setTheme(if (wifiMode) R.style.Theme_MpmcPhone_WiFi else R.style.Theme_MpmcPhone_Bluetooth)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        link = BluetoothLink(this)
+        btLink = BluetoothLink(this)
+        wifiLink = WifiLink(this)
+        link = if (wifiMode) wifiLink else btLink
         advertiser = Advertiser(this)
         streamer = SensorStreamer(this) { sample ->
             tvSensorValues.text = formatSample(sample)
@@ -141,6 +170,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
 
         tvStatus = findViewById(R.id.tvStatus)
         btnDisconnect = findViewById(R.id.btnDisconnect)
+        etAddress = findViewById(R.id.etAddress)
         terminalScroll = findViewById(R.id.terminalScroll)
         tvTerminal = findViewById(R.id.tvTerminal)
         etSend = findViewById(R.id.etSend)
@@ -151,6 +181,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         swAdvertise = findViewById(R.id.swAdvertise)
         tvAdvertiseStatus = findViewById(R.id.tvAdvertiseStatus)
 
+        setupFront()
         setupConnectionCard()
         setupTerminalCard()
         setupSensorsCard()
@@ -161,8 +192,28 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         handler.removeCallbacksAndMessages(null)
         streamer.stop()
         advertiser.stop()
-        link.disconnect(null)
+        btLink.disconnect(null)
+        wifiLink.disconnect(null)
         super.onDestroy()
+    }
+
+    // ---- 0. The front: what differs between Bluetooth and WiFi ----
+
+    private fun setupFront() {
+        findViewById<TextView>(R.id.tvSubtitle).setText(if (wifiMode) R.string.subtitle_wifi else R.string.subtitle_bluetooth)
+        findViewById<TextView>(R.id.tvModeBadge).setText(if (wifiMode) R.string.badge_wifi else R.string.badge_bluetooth)
+        findViewById<TextView>(R.id.tvConnTitle).setText(if (wifiMode) R.string.title_connection_wifi else R.string.title_connection)
+        findViewById<TextView>(R.id.tvTerminalTitle).setText(if (wifiMode) R.string.title_terminal_wifi else R.string.title_terminal)
+        findViewById<View>(R.id.groupBluetooth).visibility = if (wifiMode) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.groupWifi).visibility = if (wifiMode) View.VISIBLE else View.GONE
+        // the BLE beacon is a Bluetooth thing: the WiFi front does without it
+        findViewById<View>(R.id.cardProximity).visibility = if (wifiMode) View.GONE else View.VISIBLE
+        findViewById<MaterialButton>(R.id.btnChangeMode).setOnClickListener {
+            prefs.edit().remove(KEY_MODE).apply()
+            link.disconnect(null)
+            startActivity(Intent(this, ChooserActivity::class.java).putExtra(ChooserActivity.EXTRA_FORCE, true))
+            finish()
+        }
     }
 
     // ---- 1. Connection ----
@@ -174,8 +225,43 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         findViewById<MaterialButton>(R.id.btnConnectLast).setOnClickListener {
             withBluetoothReady { connectToLast() }
         }
+        etAddress.setText(prefs.getString(KEY_LAST_ADDRESS, ""))
+        etAddress.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO) {
+                connectWifi()
+                true
+            } else {
+                false
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnWifiConnect).setOnClickListener { connectWifi() }
+        findViewById<MaterialButton>(R.id.btnScanQr).setOnClickListener {
+            scanLauncher.launch(
+                ScanOptions().apply {
+                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    setPrompt(getString(R.string.scan_prompt))
+                    setBeepEnabled(false)
+                    setOrientationLocked(false)
+                },
+            )
+        }
         btnDisconnect.setOnClickListener { link.disconnect(null) }
     }
+
+    // --- WiFi
+
+    private fun connectWifi() {
+        val text = etAddress.text?.toString().orEmpty()
+        val parsed = WifiLink.parseAddress(text)
+        if (parsed == null) {
+            toast(R.string.msg_bad_address)
+            return
+        }
+        prefs.edit().putString(KEY_LAST_ADDRESS, "${parsed.first}:${parsed.second}").apply()
+        wifiLink.connect(parsed.first, parsed.second)
+    }
+
+    // --- Bluetooth
 
     private fun bluetoothPermissions(): List<String> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -265,10 +351,10 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     private fun connectTo(device: BluetoothDevice) {
         val adapter = bluetoothAdapter ?: return
         prefs.edit().putString(KEY_LAST_DEVICE, device.address).apply()
-        link.connect(adapter, device)
+        btLink.connect(adapter, device)
     }
 
-    /** The HC-05 name last reported by this PC, so the picker lists the PC under the student's name. */
+    /** The module name last reported by this PC, so the picker lists the PC under the student's name. */
     private fun savedLabName(address: String?): String? =
         address?.let { prefs.getString(KEY_LAB_NAME + it, null)?.takeIf { n -> n.isNotBlank() } }
 
@@ -278,6 +364,15 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
             getString(R.string.status_connected_named, name, deviceName(device))
         } else {
             getString(R.string.status_connected, deviceName(device))
+        }
+    }
+
+    private fun connectedTextWifi(address: String): String {
+        val name = labName ?: savedLabName("wifi:$address")
+        return if (name != null) {
+            getString(R.string.status_connected_named_wifi, name, address)
+        } else {
+            getString(R.string.status_connected_wifi, address)
         }
     }
 
@@ -291,27 +386,49 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         return name ?: device.address ?: getString(R.string.unknown_device)
     }
 
-    // BluetoothLink.Listener (main thread)
+    // --- shared by both links (main thread)
 
-    override fun onConnecting(device: BluetoothDevice) {
+    private fun startingConnection(statusText: String) {
         wasConnected = false
         labName = null
         rxCtrl.setLength(0)
         rxInCtrl = false
         rxAtLineStart = true
-        tvStatus.text = getString(R.string.status_connecting, deviceName(device))
+        tvStatus.text = statusText
         btnDisconnect.isEnabled = true
     }
 
-    override fun onConnected(device: BluetoothDevice) {
+    private fun connectionUp(statusText: String) {
         wasConnected = true
-        tvStatus.text = connectedText(device)
+        tvStatus.text = statusText
         btnDisconnect.isEnabled = true
         link.send("@hello ${Build.MODEL} ${BuildConfig.VERSION_NAME}\n")
         handler.removeCallbacks(heartbeat)
         handler.postDelayed(heartbeat, HEARTBEAT_MS)
         sendDistance(sliderDistance.value) // tell the PC where the slider already is
     }
+
+    // BluetoothLink.Listener
+
+    override fun onConnecting(device: BluetoothDevice) {
+        startingConnection(getString(R.string.status_connecting, deviceName(device)))
+    }
+
+    override fun onConnected(device: BluetoothDevice) {
+        connectionUp(connectedText(device))
+    }
+
+    // WifiLink.Listener
+
+    override fun onConnecting(address: String) {
+        startingConnection(getString(R.string.status_connecting, address))
+    }
+
+    override fun onConnected(address: String) {
+        connectionUp(connectedTextWifi(address))
+    }
+
+    // both
 
     override fun onDisconnected(reason: String?) {
         handler.removeCallbacks(heartbeat)
@@ -349,14 +466,18 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         if (shown.isNotEmpty()) appendTerminal(shown.toString())
     }
 
-    /** A control line from the PC without its leading '@': "name <HC-05 name>". */
+    /** A control line from the PC without its leading '@': "name <module name>". */
     private fun handleControl(line: String) {
         val parts = line.trim().split(Regex("\\s+"), limit = 2)
         if (parts.firstOrNull() == "name") {
             val name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
             labName = name
-            val device = link.device
-            if (device != null) {
+            if (wifiMode) {
+                val address = wifiLink.address ?: return
+                prefs.edit().putString(KEY_LAB_NAME + "wifi:" + address, name).apply()
+                if (link.isConnected) tvStatus.text = connectedTextWifi(address)
+            } else {
+                val device = btLink.device ?: return
                 prefs.edit().putString(KEY_LAB_NAME + device.address, name).apply()
                 if (link.isConnected) tvStatus.text = connectedText(device)
             }
@@ -502,7 +623,7 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
         if (link.isConnected) link.send(String.format(Locale.US, "@dist %.2f\n", value))
     }
 
-    // ---- 4. Proximity beacon ----
+    // ---- 4. Proximity beacon (Bluetooth front only) ----
 
     private fun setupProximityCard() {
         swAdvertise.setOnCheckedChangeListener { _, checked ->
@@ -541,8 +662,15 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
     }
 
     companion object {
-        private const val PREFS = "mpmc_phone"
+        const val PREFS = "mpmc_phone"
+
+        /** the front the student chose: [MODE_BLUETOOTH] or [MODE_WIFI]; absent = ask again */
+        const val KEY_MODE = "mode"
+        const val MODE_BLUETOOTH = "bluetooth"
+        const val MODE_WIFI = "wifi"
+        const val EXTRA_MODE = "edu.mpmc.arduinolab.phone.MODE"
         private const val KEY_LAST_DEVICE = "last_device"
+        private const val KEY_LAST_ADDRESS = "last_address"
         private const val KEY_LAB_NAME = "hc05name_"
         private const val KEY_QUICK = "quick_"
         private val DEFAULT_QUICK = arrayOf("LED ON", "LED OFF", "1", "0", "A", "B")

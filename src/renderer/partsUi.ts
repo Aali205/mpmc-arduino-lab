@@ -226,7 +226,7 @@ export function setupInspector(root: HTMLElement, store: WorkbenchStore, wb: Wor
     const p = sel?.kind === 'part' ? store.part(sel.id) : undefined;
     const def = p ? PART_DEFS[p.kind] : undefined;
     const controls = def?.module?.controls ?? [];
-    const isBt = p?.kind === 'hc-05';
+    const isBt = p?.kind === 'hc-05' || p?.kind === 'esp-01'; // serial bridges to the phone: terminal row
     if (!p || !def || (controls.length === 0 && !isBt)) {
       shownId = null;
       root.hidden = true;

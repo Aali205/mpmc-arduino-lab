@@ -933,6 +933,24 @@ describe('communication and logic', () => {
     r.dispose();
   });
 
+  sweep(['esp-01'], 'ESP-01 WiFi serial on SoftwareSerial pins: both directions, no STATE leg', async () => {
+    const b = new Build();
+    const wf = b.row('esp-01', { TXD: 'D10', RXD: 'D11', GND: 'GND', VCC: '5V' });
+    const r = await rig(`#include <SoftwareSerial.h>
+SoftwareSerial wifi(10, 11);
+void setup(){wifi.begin(9600);wifi.println("hi phone");} void loop(){if(wifi.available()){char c=wifi.read();wifi.print("got ");wifi.println(c);}}`, b);
+    r.run(300);
+    let rx = r.rx(wf);
+    expect(rx).toContain('hi phone');
+    r.bus.pushEvent({ partId: wf.id, key: 'byte', value: 'W'.charCodeAt(0) });
+    r.bus.pushEvent({ partId: wf.id, key: 'connect', value: 1 });
+    r.run(300);
+    rx += r.rx(wf);
+    expect(rx).toContain('got W');
+    expect(r.report(wf)['connected']).toBe(true);
+    r.dispose();
+  });
+
   sweep(['gate-not', 'gate-and', 'gate-or', 'gate-xor', 'gate-nand'], 'logic gates give the truth tables', async () => {
     const b = new Build();
     b.row('gate-not', { A: 'D2', Y: 'D30' });

@@ -9,7 +9,7 @@ import { dht22 } from './modules/dht22';
 import { ds18b20 } from './modules/ds18b20';
 import { gate } from './modules/gates';
 import { hcsr04 } from './modules/hcsr04';
-import { hc05 } from './modules/hc05';
+import { esp01, hc05 } from './modules/hc05';
 import { joystick } from './modules/joystick';
 import { keypad } from './modules/keypad';
 import { ky040 } from './modules/ky040';
@@ -74,6 +74,7 @@ export const MODULES: Record<string, ModuleFactory> = {
   ssd1306: ssd1306(128, 64),
   sh1107: ssd1306(128, 128, true),
   'hc-05': hc05,
+  'esp-01': esp01,
   nokia5110,
   ili9341,
   microsd,

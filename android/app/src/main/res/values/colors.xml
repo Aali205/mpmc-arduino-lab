@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark teal palette, matching the MPMC Arduino Lab desktop app. -->
+    <!-- Dark teal palette, matching the MPMC Arduino Lab desktop app (the chooser screen). -->
     <color name="teal_primary">#2a9d8f</color>
     <color name="teal_primary_dark">#1f6f6b</color>
     <color name="teal_primary_deep">#16524f</color>
@@ -22,4 +22,34 @@
     <color name="terminal_fg">#c8f5ee</color>
     <color name="error">#ff8a80</color>
     <color name="ic_launcher_background">#1f6f6b</color>
+
+    <!-- The Bluetooth front: deep blue. -->
+    <color name="bt_primary">#4c9aff</color>
+    <color name="bt_on_primary">#031a3a</color>
+    <color name="bt_container">#1b4f9c</color>
+    <color name="bt_on_container">#dbe9ff</color>
+    <color name="bt_bg">#0d1a2d</color>
+    <color name="bt_surface">#13253d</color>
+    <color name="bt_surface_low">#102035</color>
+    <color name="bt_surface_high">#1a3252</color>
+    <color name="bt_surface_highest">#213d63</color>
+    <color name="bt_on_surface">#e5eefc</color>
+    <color name="bt_on_surface_variant">#b4c8e8</color>
+    <color name="bt_outline">#3b5f8f</color>
+    <color name="bt_outline_variant">#294569</color>
+
+    <!-- The WiFi front: forest green. -->
+    <color name="wf_primary">#3ecf6a</color>
+    <color name="wf_on_primary">#02200c</color>
+    <color name="wf_container">#1b6b3a</color>
+    <color name="wf_on_container">#dcf7e4</color>
+    <color name="wf_bg">#0d2214</color>
+    <color name="wf_surface">#13301c</color>
+    <color name="wf_surface_low">#102a18</color>
+    <color name="wf_surface_high">#1a4027</color>
+    <color name="wf_surface_highest">#214e30</color>
+    <color name="wf_on_surface">#e4f6ea</color>
+    <color name="wf_on_surface_variant">#b4dcc0</color>
+    <color name="wf_outline">#3a7d50</color>
+    <color name="wf_outline_variant">#2a5b3b</color>
 </resources>

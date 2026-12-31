@@ -512,6 +512,9 @@ button.danger:hover { background: #7f1d1d; }
 .phone-ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .phone-select { background: #0a1322; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; max-width: 320px; }
 .phone-signal { font-family: monospace; color: var(--text); }
+.phone-wifi { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.phone-wifi-qr svg { width: 96px; height: 96px; display: block; border-radius: 4px; }
+.phone-wifi-text { white-space: pre-line; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .phone-msg:empty { display: none; }
 .phone-help { line-height: 1.5; }
 .phone { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: #0d1424; display: flex; flex-direction: column; gap: 6px; }

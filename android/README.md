@@ -5,17 +5,22 @@ port (Bluetooth Classic SPP); this app connects to it, and the lab feeds what th
 phone sends into the simulated **HC-05** module on the virtual Arduino. Anything
 the sketch writes to the HC-05 comes back to the phone.
 
-What the app offers:
+What the app offers. It opens on a chooser, *How is the Arduino connected to the
+phone?*: **Bluetooth** (blue front: paired PC, HC-05 on the bench, proximity beacon)
+or **WiFi** (green front: the PC's address or its QR code, ESP-01 on the bench). The
+choice is remembered; *Change connection* at the top of the lab screen returns to it.
 
 | Card | What it does |
 |---|---|
-| Connection | picks a paired device, connects, remembers the last one |
+| Connection (Bluetooth) | picks a paired device, connects, remembers the last one |
+| Connection (WiFi) | connects to the PC's address (typed, or scanned from the QR code in the lab's 📱 panel), remembers the last one |
 | Terminal | shows received text, sends a line, six editable quick buttons |
 | Sensors | streams accelerometer / gyroscope / light / microphone level 10× per second, plus a distance slider for the HC-SR04 experiment |
-| Proximity | advertises a Bluetooth LE beacon so the PC can estimate the phone's distance from signal strength (approximate) |
+| Proximity (Bluetooth front only) | advertises a Bluetooth LE beacon so the PC can estimate the phone's distance from signal strength (approximate) |
 
-Minimum Android 8.0 (API 26). Bluetooth Classic is required for the serial link;
-Bluetooth LE only for the proximity beacon.
+Minimum Android 8.0 (API 26). Bluetooth Classic is required for the Bluetooth link;
+Bluetooth LE only for the proximity beacon; the WiFi front needs the phone and the PC
+on the same network (and the camera for the QR code, optional).
 
 ## Build
 
@@ -50,6 +55,12 @@ Gradle wrapper in the repo on purpose: `gradle -p android assembleDebug`.
 6. Switch on **Advertise for distance** when the experiment asks for the phone's
    proximity; the PC scans the beacon.
 
+Over WiFi instead: in the lab's 📱 panel pick **WiFi · local network** and *Open
+link*; the panel shows this PC's address (e.g. `192.168.1.5:7331`) and a QR code
+holding `mpmc-lab://192.168.1.5:7331`. In the app choose **WiFi**, then **Scan QR
+code** or type the address and **Connect**. The protocol below is the same; the bytes
+reach the ESP-01 WiFi module on the bench (an HC-05 when no ESP-01 is placed).
+
 ## Protocol
 
 Lines the app sends that start with `@` are control lines for the PC and never reach
@@ -70,7 +81,7 @@ control lines from the PC (a line starting with `@`), which the app handles itse
 
 | Line from the PC | When | Meaning |
 |---|---|---|
-| `@name <HC-05 name>` | answering `@hello`, and again when the student renames the module | the Bluetooth name given to the HC-05 on the bench; shown as *Connected to "name" (the HC-05 on PC)* and remembered per PC, so the paired-devices picker lists the PC under that name |
+| `@name <module name>` | answering `@hello`, and again when the student renames the module | the name given to the HC-05 / ESP-01 on the bench; shown as *Connected to "name" (the HC-05 on PC)* and remembered per PC, so the paired-devices picker lists the PC under that name |
 
 Bluetooth details: SPP UUID `00001101-0000-1000-8000-00805F9B34FB`; the LE beacon
 advertises the 128-bit service UUID `4d504d43-4c61-4b00-8000-000000000001`
@@ -118,6 +129,14 @@ the sound level. Nothing leaves the phone except over the Bluetooth link to the 
 5. شغّل **بث الحساسات** لتغذية حركة الهاتف وإضاءته ومستوى صوته إلى البرنامج، واسحب
    **المسافة** لتجربة HC-SR04.
 6. شغّل **البث لتقدير المسافة** عندما تطلب التجربة قرب الهاتف؛ يمسح الحاسوب الإشارة.
+
+عبر الواي فاي بدلاً من ذلك: يفتح التطبيق على سؤال «كيف يتصل الأردوينو بالهاتف؟» ببطاقتين،
+**بلوتوث** (واجهة زرقاء: الحاسوب المقترن، وحدة HC-05 على اللوح، منارة القرب) أو
+**واي فاي** (واجهة خضراء). في لوحة 📱 بالمختبر اختر **واي فاي · الشبكة المحلية** ثم
+*فتح الربط*؛ تعرض اللوحة عنوان الحاسوب (مثل `192.168.1.5:7331`) ورمز QR يحمل
+`mpmc-lab://192.168.1.5:7331`. في التطبيق اختر **واي فاي** ثم **مسح رمز QR** أو اكتب
+العنوان واضغط **اتصال**. البروتوكول نفسه؛ تصل البيانات إلى وحدة ESP-01 واي فاي على اللوح
+(أو إلى HC-05 إن لم توضع ESP-01). يُحفظ الاختيار، وزر «تغيير طريقة الاتصال» يعيدك إلى السؤال.
 
 ## البروتوكول
 

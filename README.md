@@ -120,6 +120,22 @@ are control lines (`@hello`, `@hb`, `@sens …`, `@dist …`, see `android/READM
 RSSI → distance via Web Bluetooth `watchAdvertisements`). The browser demo shows the
 panel disabled.
 
+### WiFi or Bluetooth: two fronts in the phone app (0.12)
+
+The phone app now opens on a question, *How is the Arduino connected to the phone?*,
+with two cards. **Bluetooth** (blue front) is the link above: paired PC, HC-05 on the
+bench, proximity beacon. **WiFi** (green front) needs no pairing: phone and PC on the
+same WiFi, the lab's 📱 panel offers *WiFi · local network* in its port list, *Open
+link* starts a small server on this PC and shows its address with a QR code; the phone
+app scans the QR code (or takes the address typed in) and the same terminal, quick
+buttons and sensor stream work over the network. On the bench the WiFi bytes go to the
+new **ESP-01 WiFi serial module** (RXD, TXD, GND, VCC; a transparent 9600-baud serial
+link like the HC-05, with a name the phone app shows), or to an HC-05 when that is the
+only module there. The choice is remembered on the phone; *Change connection* at the
+top of the lab screen goes back to the chooser. PC side: `src/main/wifiLink.ts` (TCP
+server, port 7331), the same `@` line protocol; phone side: `android/.../WifiLink.kt`,
+`ChooserActivity.kt`.
+
 ### Installing the phone app from a QR code (0.7.1)
 
 The header has a small QR code next to the language button. Click it for a

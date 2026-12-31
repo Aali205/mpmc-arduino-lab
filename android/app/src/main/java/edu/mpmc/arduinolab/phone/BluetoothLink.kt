@@ -21,7 +21,7 @@ import java.util.concurrent.LinkedBlockingQueue
  * is delivered on the main thread, and [connect] / [disconnect] / [send]
  * must be called from the main thread.
  */
-class BluetoothLink(private val listener: Listener) {
+class BluetoothLink(private val listener: Listener) : Link {
 
     interface Listener {
         fun onConnecting(device: BluetoothDevice)
@@ -42,7 +42,7 @@ class BluetoothLink(private val listener: Listener) {
     var device: BluetoothDevice? = null
         private set
 
-    val isConnected: Boolean
+    override val isConnected: Boolean
         get() = state == State.CONNECTED
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -170,18 +170,15 @@ class BluetoothLink(private val listener: Listener) {
     }
 
     /** Queues raw text (UTF-8); returns false when not connected. */
-    fun send(text: String): Boolean {
+    override fun send(text: String): Boolean {
         if (state != State.CONNECTED) return false
         val queue = writeQueue ?: return false
         queue.offer(text.toByteArray(Charsets.UTF_8))
         return true
     }
 
-    /** Sends [text] followed by a newline. */
-    fun sendLine(text: String): Boolean = send(text + "\n")
-
     /** Closes the connection, or cancels a connection attempt. */
-    fun disconnect(reason: String?) {
+    override fun disconnect(reason: String?) {
         val wasActive = state != State.DISCONNECTED
         generation++
         state = State.DISCONNECTED

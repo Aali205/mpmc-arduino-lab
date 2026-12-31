@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Always dark: the lab app is dark teal, and students use the phone
-         in a dim lab next to the PC. -->
+         in a dim lab next to the PC. The chooser wears this teal; each front
+         then has its own colour: blue for Bluetooth, green for WiFi. -->
     <style name="Theme.MpmcPhone" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/teal_primary</item>
         <item name="colorOnPrimary">@color/teal_on_primary</item>
@@ -27,5 +28,53 @@
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- The Bluetooth front: deep blue. -->
+    <style name="Theme.MpmcPhone.Bluetooth">
+        <item name="colorPrimary">@color/bt_primary</item>
+        <item name="colorOnPrimary">@color/bt_on_primary</item>
+        <item name="colorPrimaryContainer">@color/bt_container</item>
+        <item name="colorOnPrimaryContainer">@color/bt_on_container</item>
+        <item name="colorSecondaryContainer">@color/bt_surface_highest</item>
+        <item name="colorOnSecondaryContainer">@color/bt_on_surface</item>
+        <item name="android:colorBackground">@color/bt_bg</item>
+        <item name="colorSurface">@color/bt_surface</item>
+        <item name="colorOnSurface">@color/bt_on_surface</item>
+        <item name="colorSurfaceVariant">@color/bt_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/bt_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/bt_bg</item>
+        <item name="colorSurfaceContainerLow">@color/bt_surface_low</item>
+        <item name="colorSurfaceContainer">@color/bt_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/bt_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/bt_surface_highest</item>
+        <item name="colorOutline">@color/bt_outline</item>
+        <item name="colorOutlineVariant">@color/bt_outline_variant</item>
+        <item name="android:statusBarColor">@color/bt_bg</item>
+        <item name="android:navigationBarColor">@color/bt_bg</item>
+    </style>
+
+    <!-- The WiFi front: forest green. -->
+    <style name="Theme.MpmcPhone.WiFi">
+        <item name="colorPrimary">@color/wf_primary</item>
+        <item name="colorOnPrimary">@color/wf_on_primary</item>
+        <item name="colorPrimaryContainer">@color/wf_container</item>
+        <item name="colorOnPrimaryContainer">@color/wf_on_container</item>
+        <item name="colorSecondaryContainer">@color/wf_surface_highest</item>
+        <item name="colorOnSecondaryContainer">@color/wf_on_surface</item>
+        <item name="android:colorBackground">@color/wf_bg</item>
+        <item name="colorSurface">@color/wf_surface</item>
+        <item name="colorOnSurface">@color/wf_on_surface</item>
+        <item name="colorSurfaceVariant">@color/wf_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/wf_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/wf_bg</item>
+        <item name="colorSurfaceContainerLow">@color/wf_surface_low</item>
+        <item name="colorSurfaceContainer">@color/wf_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/wf_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/wf_surface_highest</item>
+        <item name="colorOutline">@color/wf_outline</item>
+        <item name="colorOutlineVariant">@color/wf_outline_variant</item>
+        <item name="android:statusBarColor">@color/wf_bg</item>
+        <item name="android:navigationBarColor">@color/wf_bg</item>
     </style>
 </resources>

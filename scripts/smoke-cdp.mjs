@@ -9,11 +9,13 @@
 // 13 a custom experiment's hand-drawn circuit diagram (editor, drag, wire, save, reopen),
 // 14 a student-made register experiment (dialog, check, reload, edit, bad input, delete),
 // 15 experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light),
+// 16 the WiFi phone link (a TCP "phone" from this script switches the LED of experiment 19),
 // 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
 //   node scripts/smoke-cdp.mjs 9333 [--close]   (in another)
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { connect } from 'node:net';
 
 const port = process.argv[2] ?? '9333';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -817,6 +819,51 @@ const checks15 = {
 console.log('scenario 15 checks:', JSON.stringify(checks15));
 const ok15 = Object.values(checks15).every(Boolean);
 
+// --- Scenario 16: the WiFi phone link: a TCP "phone" (this script) talks to the bench over the local network
+await evaluate(`window.__mpmc.setView('board'); window.__mpmc.selectExperiment(19); 0`);
+await sleep(300);
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(300);
+await upload((ui) => ui.status.startsWith('Program loaded'));
+await sleep(800);
+// the panel: pick "WiFi · local network" and open the link
+await evaluate(`(() => { const card = document.getElementById('phone-card'); card.hidden = false; const sel = card.querySelector('select.phone-select'); sel.value = 'wifi:'; sel.dispatchEvent(new Event('change', { bubbles: true })); card.querySelector('.phone-ctl-row button.teal').click(); return 0; })()`);
+await sleep(1000);
+const s16panel = await evaluate(`(() => { const w = document.querySelector('#phone-card .phone-wifi'); return { shown: !w.hidden, text: w.querySelector('.phone-wifi-text').textContent, qr: !!w.querySelector('.phone-wifi-qr svg'), target: document.querySelector('#phone-card .hint').textContent, err: document.querySelector('#phone-card .phone-msg').textContent }; })()`);
+const phone = await new Promise((res, rej) => { const sock = connect({ host: '127.0.0.1', port: 7331 }, () => res(sock)); sock.once('error', rej); });
+let fromPc = '';
+phone.on('data', (d) => (fromPc += d.toString()));
+let phoneClosed = false;
+phone.on('close', () => (phoneClosed = true));
+phone.write('@hello SmokePhone 0.0\n');
+await sleep(1600);
+const s16hello = { reply: fromPc, badge: await evaluate(`document.querySelector('#phone-card .badge').textContent + ' on=' + document.querySelector('#phone-card .badge').classList.contains('on')`), client: await evaluate(`document.querySelector('#phone-card .phone-wifi-text').textContent`) };
+phone.write('1\n');
+await sleep(1500);
+const s16on = await evaluate(`({ glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0), serial: document.getElementById('serial').textContent })`);
+phone.write('0\n');
+await sleep(1500);
+const s16off = await evaluate(`({ glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0), serial: document.getElementById('serial').textContent })`);
+const s16got = fromPc;
+await screenshot('.tmp/smoke-wifi.png');
+// closing the link in the panel drops the phone
+await evaluate(`document.querySelector('#phone-card .phone-ctl-row button.teal').click(); 0`);
+await sleep(1000);
+const s16after = await evaluate(`({ wifiHidden: document.querySelector('#phone-card .phone-wifi').hidden, badge: document.querySelector('#phone-card .badge').textContent })`);
+phone.destroy();
+await evaluate(`document.getElementById('btn-stop').click(); document.getElementById('phone-card').hidden = true; 0`);
+console.log('scenario 16:', JSON.stringify({ panel: s16panel, hello: s16hello, on: { glow: s16on.glow, serial: s16on.serial.trim().split(String.fromCharCode(10)).slice(-1) }, off: s16off.glow, got: s16got.trim().split(String.fromCharCode(10)).slice(-3), after: s16after, phoneClosed }));
+const checks16 = {
+  linkOpen: s16panel.shown && s16panel.qr && /:7331/.test(s16panel.text) && /HC-05/.test(s16panel.target) && s16panel.err === '',
+  phoneSeen: /@name /.test(s16hello.reply) && /on=true/.test(s16hello.badge) && /127\.0\.0\.1:\d+/.test(s16hello.client),
+  ledOn: s16on.glow > 0.3 && /LED ON/.test(s16on.serial),
+  ledOff: s16off.glow < 0.1 && /LED OFF/.test(s16off.serial),
+  sketchReachesPhone: /LED ON/.test(s16got) && /LED OFF/.test(s16got),
+  unlinkDropsPhone: phoneClosed && s16after.wifiHidden,
+};
+console.log('scenario 16 checks:', JSON.stringify(checks16));
+const ok16 = Object.values(checks16).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -826,8 +873,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13, ok14, ok15 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13, ok14, ok15, ok16 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15 && ok16;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

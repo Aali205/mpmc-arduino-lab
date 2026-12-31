@@ -1,8 +1,10 @@
 /**
- * Phone link panel: a real phone talks to the bench over this PC's Bluetooth.
+ * Phone link panel: a real phone talks to the bench over this PC's Bluetooth
+ * or over the local WiFi network.
  *
  *  phone ──Bluetooth serial──▶ PC incoming COM port ──▶ simulated HC-05 on the bench ──▶ sketch
- *  sketch ──HC-05 TXD──▶ this panel ──▶ phone
+ *  phone ──WiFi (TCP)────────▶ PC WiFi link ──────────▶ simulated ESP-01 on the bench ──▶ sketch
+ *  sketch ──module TXD──▶ this panel ──▶ phone
  *
  * Lines from the phone that start with '@' are control lines for the lab
  * (hello / heartbeat / sensor values / distance), everything else is raw text
@@ -13,6 +15,7 @@
 import type { Experiment } from '../experiments/catalog';
 import type { PhoneLinkState, PhonePort } from '../shared/ipc';
 import { type PhoneControl, cleanHc05Name, nameLine, phoneSplitter } from '../shared/phoneProtocol';
+import { qrEncode, qrSvg } from '../shared/qr';
 import { onLangChange, t } from './i18n';
 import type { PartsUiHost } from './partsUi';
 import { WEB_DEMO } from './webBridge';
@@ -23,6 +26,8 @@ import type { Workbench } from './workbench/workbench';
 const PHONE_SERVICE = '4d504d43-4c61-4b00-8000-000000000001';
 const APK_URL = 'https://github.com/Aali205/mpmc-arduino-lab/releases/latest';
 const HB_TIMEOUT_MS = 6000;
+/** the port dropdown entry that is the WiFi link (see src/main/wifiLink.ts) */
+const WIFI_PATH = 'wifi:';
 const RSSI_KEY = 'mpmc.phone.rssi1m';
 
 // --- the slice of Web Bluetooth we use (Chromium, behind the experimental flag) ---
@@ -83,7 +88,13 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
 
   // ------------------------------------------------------------ bench targets
   const partsOf = (kind: string): string[] => deps.store.circuit.parts.filter((p) => p.kind === kind).map((p) => p.id);
-  const hc05 = (): string | null => partsOf('hc-05')[0] ?? null;
+  /** the bench module the phone's bytes go to: the ESP-01 over WiFi, the HC-05 over Bluetooth (the other one when only it is there) */
+  const hc05 = (): string | null => {
+    const bt = partsOf('hc-05')[0] ?? null;
+    const wf = partsOf('esp-01')[0] ?? null;
+    return link.wifi ? (wf ?? bt) : (bt ?? wf);
+  };
+  const targetKind = (): string => (deps.store.circuit.parts.find((p) => p.id === hc05())?.kind === 'esp-01' ? 'ESP-01' : 'HC-05');
   const phoneConnected = (): boolean => link.open && Date.now() - lastSeen < HB_TIMEOUT_MS;
 
   // ------------------------------------------------------------ incoming bytes
@@ -226,6 +237,15 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   target.className = 'hint';
   const linkMsg = document.createElement('div');
   linkMsg.className = 'hint phone-msg';
+  // the WiFi link: where the phone app must connect, as text and as a QR code to scan
+  const wifiBox = document.createElement('div');
+  wifiBox.className = 'phone-wifi';
+  wifiBox.hidden = true;
+  const wifiText = document.createElement('div');
+  wifiText.className = 'phone-wifi-text';
+  const wifiQr = document.createElement('div');
+  wifiQr.className = 'phone-wifi-qr';
+  wifiBox.append(wifiQr, wifiText);
 
   // row 2: sensors
   const sensRow = document.createElement('label');
@@ -284,7 +304,7 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   const help = document.createElement('div');
   help.className = 'hint phone-help';
 
-  body.append(portRow, target, linkMsg, sensRow, distRow, signalMsg, help);
+  body.append(portRow, target, linkMsg, wifiBox, sensRow, distRow, signalMsg, help);
 
   const renderPorts = (): void => {
     const cur = portSel.value;
@@ -292,7 +312,7 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     for (const p of ports) {
       const o = document.createElement('option');
       o.value = p.path;
-      o.textContent = `${p.path} · ${p.incoming ? t('phonePortIncoming') : p.bluetooth ? 'Bluetooth' : p.name}`;
+      o.textContent = p.wifi ? t('phoneWifiPort') : `${p.path} · ${p.incoming ? t('phonePortIncoming') : p.bluetooth ? 'Bluetooth' : p.name}`;
       portSel.append(o);
     }
     if (!ports.length) {
@@ -310,6 +330,26 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     render();
   };
 
+  let wifiQrFor = '';
+  const renderWifi = (): void => {
+    const w = link.open ? link.wifi : undefined;
+    wifiBox.hidden = !w;
+    if (!w) {
+      wifiQrFor = '';
+      return;
+    }
+    const first = w.addresses[0];
+    const lines = [
+      first ? `${t('phoneWifiAddress')}: ${w.addresses.map((a) => `${a}:${w.port}`).join('  ·  ')}` : t('phoneWifiNoNetwork'),
+      w.client ? `${t('phoneWifiClient')}: ${w.client}` : t('phoneWifiHint'),
+    ];
+    wifiText.textContent = lines.join('\n');
+    const payload = first ? `mpmc-lab://${first}:${w.port}` : '';
+    if (payload !== wifiQrFor) {
+      wifiQrFor = payload;
+      wifiQr.innerHTML = payload ? qrSvg(qrEncode(payload)) : '';
+    }
+  };
   const renderSignal = (): void => {
     signal.textContent = rssi === null ? '' : `${Math.round(rssi)} dBm ≈ ${metres!.toFixed(1)} m`;
   };
@@ -333,7 +373,8 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     btnSignal.hidden = btnCal.hidden = distanceSource !== 'signal';
     signal.hidden = distanceSource !== 'signal';
     const id = hc05();
-    target.textContent = id ? `${t('phoneTarget')}: HC-05 (${id})` : t('phoneNoHc05');
+    target.textContent = id ? `${t('phoneTarget')}: ${targetKind()} (${id})` : t('phoneNoHc05');
+    renderWifi();
     const connected = phoneConnected();
     status.textContent = WEB_DEMO ? t('phoneWebDemo') : !link.open ? t('phoneIdle') : connected ? `${t('phoneConnectedTo')} ${phoneName || t('phonePhone')}` : t('phoneWaiting');
     status.classList.toggle('on', connected);
