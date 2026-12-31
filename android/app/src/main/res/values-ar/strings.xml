@@ -13,7 +13,7 @@
     <string name="chooser_bluetooth">بلوتوث</string>
     <string name="chooser_bluetooth_hint">الحاسوب (أو وحدة HC-05 حقيقية) مقترن بهذا الهاتف. الطرفية، الأزرار السريعة، الحساسات، ومنارة القرب.</string>
     <string name="chooser_wifi">واي فاي</string>
-    <string name="chooser_wifi_hint">الهاتف والحاسوب على نفس شبكة الواي فاي: امسح رمز QR في لوحة 📱 بالمختبر أو اكتب عنوان الحاسوب. الطرفية، الأزرار السريعة، والحساسات.</string>
+    <string name="chooser_wifi_hint">الهاتف والحاسوب على نفس شبكة الواي فاي: امسح رمز QR في لوحة الهاتف بالمختبر أو اكتب عنوان الحاسوب. الطرفية، الأزرار السريعة، والحساسات.</string>
     <string name="chooser_footer">يُحفظ اختيارك. زر «تغيير طريقة الاتصال» أعلى شاشة المختبر يعيدك إلى هنا.</string>
     <string name="glyph_bluetooth">BT</string>
     <string name="glyph_wifi">WiFi</string>
@@ -27,12 +27,12 @@
     <string name="status_connected_wifi">متصل بـ %1$s عبر الواي فاي</string>
     <string name="status_connected_named_wifi">متصل بـ «%1$s» (وحدة ESP-01 على %2$s)</string>
     <string name="title_connection_wifi">الاتصال بالحاسوب عبر الواي فاي</string>
-    <string name="hint_address">عنوان الحاسوب (من لوحة 📱)، مثل 192.168.1.5:7331</string>
+    <string name="hint_address">عنوان الحاسوب (من لوحة الهاتف)، مثل 192.168.1.5:7331</string>
     <string name="btn_wifi_connect">اتصال</string>
     <string name="btn_scan_qr">مسح رمز QR</string>
-    <string name="wifi_hint">على الحاسوب افتح لوحة 📱 الهاتف، اختر «واي فاي · الشبكة المحلية» وافتح الربط: تظهر لك العنوان ورمز QR.</string>
-    <string name="scan_prompt">وجّه الكاميرا نحو رمز QR في لوحة 📱 بالمختبر</string>
-    <string name="msg_bad_address">اكتب عنوان الحاسوب كما يظهر في لوحة 📱، مثل 192.168.1.5:7331</string>
+    <string name="wifi_hint">على الحاسوب افتح لوحة الهاتف، اختر «واي فاي · الشبكة المحلية» وافتح الربط: تظهر لك العنوان ورمز QR.</string>
+    <string name="scan_prompt">وجّه الكاميرا نحو رمز QR في لوحة الهاتف بالمختبر</string>
+    <string name="msg_bad_address">اكتب عنوان الحاسوب كما يظهر في لوحة الهاتف، مثل 192.168.1.5:7331</string>
     <string name="msg_bad_qr">رمز QR هذا ليس عنوان مختبر: %1$s</string>
     <string name="btn_pick_device">الأجهزة المقترنة…</string>
     <string name="btn_connect_last">الاتصال بآخر جهاز</string>
