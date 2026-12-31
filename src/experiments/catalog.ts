@@ -1,5 +1,5 @@
 /**
- * The course experiments (10 classic ones + the module experiments): identity, pins and the expected ideal wiring.
+ * The course experiments (10 classic ones + the module experiments, 20 in all): identity, pins and the expected ideal wiring.
  * Solution sketches live in sketches/solutions/ for now (plain text until
  * Milestone 5 encrypts them). Titles follow the user's prototype.
  */
@@ -309,6 +309,26 @@ export const EXPERIMENTS: readonly Experiment[] = [
       { pin: 13, role: 'LED' },
     ],
     solutionFile: '19-bluetooth-led.ino',
+  },
+  {
+    id: 20,
+    slug: 'bluetooth-distance',
+    title: { en: 'Phone station: distance on the LCD and over Bluetooth, night light', ar: 'محطة الهاتف: المسافة على الشاشة وعبر البلوتوث، وإنارة ليلية' },
+    description: { en: 'Measure the distance with the HC-SR04, show it live on the LCD and send it every half second to the phone over the HC-05; the LDR switches the LED on in the dark and off in daylight. In the phone app the Distance slider sets what the sensor sees and the phone\'s light sensor sets the room light.', ar: 'قِس المسافة بحساس HC-SR04، اعرضها حيّةً على الشاشة LCD، وأرسلها كل نصف ثانية إلى الهاتف عبر HC-05؛ وحساس الإنارة LDR يضيء الليد في العتمة ويطفئه في النهار. في تطبيق الهاتف تحدد مسطرة «المسافة» ما يراه الحساس، وحساس إضاءة الهاتف يحدد إنارة الغرفة.' },
+    wiring: { en: 'HC-SR04: VCC → 5V, GND → GND, TRIG → pin 9, ECHO → pin 8. HC-05: VCC → 5V, GND → GND, TXD → pin 10, RXD → pin 11 (SoftwareSerial). LCD 16×2 I2C (0x27): GND → GND, VCC → 5V, SDA → pin 20, SCL → pin 21. LDR from 5V to A0, 10 kΩ from A0 to GND, LED on pin 13 with 220 Ω. Open the 📱 Phone panel, open the link and connect the phone app.', ar: 'HC-SR04: ‏VCC ← 5V، ‏GND ← GND، ‏TRIG ← الرجل 9، ‏ECHO ← الرجل 8. ‏HC-05: ‏VCC ← 5V، ‏GND ← GND، ‏TXD ← الرجل 10، ‏RXD ← الرجل 11 (SoftwareSerial). شاشة LCD 16×2 I2C ‏(0x27): ‏GND ← GND، ‏VCC ← 5V، ‏SDA ← الرجل 20، ‏SCL ← الرجل 21. المقاومة الضوئية LDR من 5V إلى A0، مقاومة 10kΩ من A0 إلى GND، الليد على الرجل 13 مع 220Ω. افتح لوحة 📱 الهاتف، افتح الربط، وصِل تطبيق الهاتف.' },
+    partsList: { en: '1 HC-SR04, 1 HC-05 module, 1 LCD 16×2 (I2C), 1 LDR, 1 LED, 220 Ω + 10 kΩ resistors, 17 wires', ar: 'حساس HC-SR04، وحدة HC-05، شاشة LCD 16×2 ‏(I2C)، مقاومة ضوئية LDR، ليد، مقاومتان 220Ω و10kΩ، 17 سلكاً' },
+    parts: ['hc-sr04', 'hc-05', 'lcd1602-i2c', 'ldr', 'led'],
+    pins: [
+      { pin: 9, role: 'TRIG' },
+      { pin: 8, role: 'ECHO', input: true },
+      { pin: 10, role: 'RX from HC-05', input: true },
+      { pin: 11, role: 'TX to HC-05' },
+      { pin: 20, role: 'LCD SDA' },
+      { pin: 21, role: 'LCD SCL' },
+      { pin: 54, role: 'LDR divider (A0)', analogChannel: 0 },
+      { pin: 13, role: 'LED' },
+    ],
+    solutionFile: '20-bluetooth-distance.ino',
   },
 ];
 

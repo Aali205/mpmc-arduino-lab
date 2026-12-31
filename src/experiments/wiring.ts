@@ -158,6 +158,22 @@ export const EXPECTED: Record<number, ExpectedCircuit> = {
     const bt = mod('bt', 'hc-05', m('HC-05 module', 'وحدة HC-05'), { VCC: '5V', GND: 'GND', TXD: 'D10', RXD: 'D11' });
     return { parts: [bt.part, ...ledParts('D13')], constraints: [...bt.constraints, ledChain('D13', 'r', 'led', m('LED on pin 13', 'الليد على الرجل 13'))] };
   })(),
+  20: (() => {
+    const u = mod('u', 'hc-sr04', m('HC-SR04', 'حساس HC-SR04'), { VCC: '5V', GND: 'GND', TRIG: 'D9', ECHO: 'D8' });
+    const bt = mod('bt', 'hc-05', m('HC-05 module', 'وحدة HC-05'), { VCC: '5V', GND: 'GND', TXD: 'D10', RXD: 'D11' });
+    const lcd = mod('lcd', 'lcd1602-i2c', m('LCD 16×2 (I2C)', 'شاشة LCD 16×2 (I2C)'), { GND: 'GND', VCC: '5V', SDA: 'D20', SCL: 'D21' });
+    return {
+      parts: [u.part, bt.part, lcd.part, { key: 'ldr', kind: 'ldr', label: m('LDR', 'المقاومة الضوئية') }, resistor('rdiv', [10000], m('10kΩ divider resistor', 'مقاومة المجزئ 10kΩ')), ...ledParts('D13')],
+      constraints: [
+        ...u.constraints,
+        ...bt.constraints,
+        ...lcd.constraints,
+        { type: 'series', from: 'pin:5V', to: 'pin:A0', parts: [{ key: 'ldr' }], what: m('LDR', 'المقاومة الضوئية') },
+        { type: 'series', from: 'pin:A0', to: 'pin:GND', parts: [{ key: 'rdiv' }], what: m('10kΩ to GND', 'مقاومة 10kΩ إلى الأرضي') },
+        ledChain('D13', 'r', 'led', m('LED on pin 13', 'الليد على الرجل 13')),
+      ],
+    };
+  })(),
   10: {
     parts: [
       { key: 'ldr', kind: 'ldr', label: m('LDR', 'المقاومة الضوئية') },
@@ -343,6 +359,24 @@ function build(id_: number): Circuit {
       parts.push(part('hc-05', 20, 'a')); // STATE RXD TXD GND VCC EN
       wires.push(wire(hole(23, 'b'), rail('T-', 15), 'black'), wire(hole(24, 'b'), rail('T+', 15), 'red'), wire(hole(22, 'c'), pin('D10'), 'green'), wire(hole(21, 'c'), pin('D11'), 'yellow'));
       add(ledBlock('D13', 40));
+      break;
+    }
+    case 20: {
+      // HC-SR04 on row a, cols 20-23: VCC TRIG ECHO GND; HC-05 on row a, cols 30-35: STATE RXD TXD GND VCC EN
+      parts.push(part('hc-sr04', 20, 'a'));
+      wires.push(wire(hole(20, 'b'), rail('T+', 15), 'red'), wire(hole(23, 'b'), rail('T-', 15), 'black'), wire(hole(21, 'c'), pin('D9'), 'orange'), wire(hole(22, 'c'), pin('D8'), 'green'));
+      parts.push(part('hc-05', 30, 'a'));
+      wires.push(wire(hole(33, 'b'), rail('T-', 25), 'black'), wire(hole(34, 'b'), rail('T+', 25), 'red'), wire(hole(32, 'c'), pin('D10'), 'blue'), wire(hole(31, 'c'), pin('D11'), 'yellow'));
+      // LCD 16×2 I2C on row a, cols 40-43: GND VCC SDA SCL (I2C pins 20/21 of the Mega)
+      parts.push(part('lcd1602-i2c', 40, 'a'));
+      wires.push(wire(hole(40, 'b'), rail('T-', 35), 'black'), wire(hole(41, 'b'), rail('T+', 35), 'red'), wire(hole(42, 'c'), pin('D20'), 'purple'), wire(hole(43, 'c'), pin('D21'), 'white'));
+      // night light as in experiment 10: LED on D13 (cols 3-7), LDR 5V → A0, 10 kΩ A0 → GND (cols 10-14)
+      add(ledBlock('D13', 3));
+      parts.push(part('ldr', 10, 'c'));
+      wires.push(wire(hole(10, 'a'), rail('T+', 5), 'red'));
+      wires.push(wire(hole(11, 'a'), pin('A0'), 'blue'));
+      parts.push(part('resistor', 11, 'd', { value: 10000 }));
+      wires.push(wire(hole(14, 'e'), rail('T-', 5), 'black'));
       break;
     }
     default:

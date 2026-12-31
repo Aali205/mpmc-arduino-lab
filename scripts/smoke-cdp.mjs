@@ -8,6 +8,7 @@
 // experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial,
 // 13 a custom experiment's hand-drawn circuit diagram (editor, drag, wire, save, reopen),
 // 14 a student-made register experiment (dialog, check, reload, edit, bad input, delete),
+// 15 experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light),
 // 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
@@ -134,7 +135,7 @@ console.log('lang:', await setLang('en'));
 // Solutions are open to everyone: the Solution button places the reference wiring and loads the code.
 
 /** number of built-in experiments in the sidebar */
-const BUILTIN = 19;
+const BUILTIN = 20;
 
 const BLINK_DEMO = `void setup() {
   pinMode(13, OUTPUT);
@@ -766,6 +767,44 @@ const checks14 = {
 console.log('scenario 14 checks:', JSON.stringify(checks14));
 const ok14 = Object.values(checks14).every(Boolean);
 
+// --- Scenario 15: experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light)
+await evaluate(`window.__mpmc.setView('board'); window.__mpmc.selectExperiment(20); 0`);
+await sleep(300);
+await evaluate(`document.getElementById('btn-solution').click(); 0`);
+await sleep(300);
+const s15wiring = await evaluate(`({ parts: document.querySelectorAll('#bench .part').length, wires: document.querySelectorAll('#bench .wire-g').length, title: document.getElementById('exp-title').textContent, kinds: window.__mpmc.store.circuit.parts.map(p => p.kind).sort().join(',') })`);
+await evaluate(`document.getElementById('btn-check').click(); 0`);
+await sleep(300);
+const s15check = await evaluate(`({ cls: document.getElementById('wiring-msgs').className, msg: document.getElementById('wiring-msgs').textContent.trim().split(String.fromCharCode(10))[0] })`);
+await upload((ui) => /Distance: \d/.test(ui.serial));
+await sleep(2500); // LiquidCrystal_I2C::init() sleeps about a second before the first command
+await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.9'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
+await sleep(1200);
+const s15day = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-1)[0], glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.05'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
+await sleep(1200);
+const s15night = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-1)[0], glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+// what the phone would receive: the HC-05 terminal log in the inspector
+await evaluate(`(() => { const id = window.__mpmc.store.circuit.parts.find(p => p.kind === 'hc-05').id; window.__mpmc.store.select({ kind: 'part', id }); return 0; })()`);
+await sleep(400);
+const s15phone = await evaluate(`document.querySelector('#inspector .phone-log')?.textContent ?? ''`);
+await screenshot('.tmp/smoke-phone-station.png');
+await evaluate(`document.getElementById('btn-stop').click(); 0`);
+await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.8'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
+await sleep(300);
+console.log('scenario 15:', JSON.stringify({ ...s15wiring, check: s15check, day: s15day, night: s15night, phone: s15phone.trim().split(String.fromCharCode(10)).slice(-2) }));
+const checks15 = {
+  solutionPlaced: s15wiring.parts === 7 && s15wiring.wires === 17 && /HC-SR04|phone|Phone/.test(s15wiring.title) && s15wiring.kinds === 'hc-05,hc-sr04,lcd1602-i2c,ldr,led,resistor,resistor',
+  wiringOk: /ok/.test(s15check.cls),
+  lcdTitle: /Phone distance/.test(s15day.lcd[0] ?? ''),
+  lcdDistance: /^(99|100)\.\d cm/.test(s15day.lcd[1] ?? '') && /light/.test(s15day.lcd[1] ?? ''),
+  dayLedOff: s15day.glow < 0.1 && /Distance: (99|100)\.\d\d cm, light [5-9]\d\d/.test(s15day.serial),
+  nightLedOn: s15night.glow > 0.3 && /dark/.test(s15night.lcd[1] ?? '') && /light \d\d?$/.test(s15night.serial),
+  phoneGetsIt: /Distance: (99|100)\.\d\d cm, light \d+/.test(s15phone),
+};
+console.log('scenario 15 checks:', JSON.stringify(checks15));
+const ok15 = Object.values(checks15).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -775,8 +814,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13, ok14 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13, ok14, ok15 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14 && ok15;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

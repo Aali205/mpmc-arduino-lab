@@ -66,10 +66,15 @@ teacher passcode.
 - **Inspector:** selecting a module shows its sliders and toggles
   (temperature, distance, weight, acceleration, card on the reader …) and,
   for the HC-05, the phone terminal.
-- **Experiments 11–19** use the new parts without any extra library:
+- **Experiments 11–20** use the new parts without any extra library:
   ultrasonic distance, PIR alarm, relay lamp, RGB colours, 7-segment
   counter, 74HC595 LEDs, joystick, keypad lock, Bluetooth LED control
-  (HC-05 over SoftwareSerial, with the phone terminal).
+  (HC-05 over SoftwareSerial, with the phone terminal), and the phone
+  station (HC-SR04 + HC-05 + LCD 16×2 I2C + LDR night light, all
+  pre-wired: open the 📱 Phone panel, connect the phone app, and its
+  Distance slider shows live on the LCD and comes back as centimetres on
+  the phone, while the phone's light sensor switches the LED on in the
+  dark).
 
 
 ### Bundled Arduino libraries (0.6.1)

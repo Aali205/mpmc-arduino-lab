@@ -1,6 +1,6 @@
 /**
  * The module bus against the real emulator and real compiled sketches:
- * HC-05 over SoftwareSerial (both directions), HC-SR04 with pulseIn.
+ * HC-05 over SoftwareSerial (both directions), HC-SR04 with pulseIn, both together (experiment 20).
  */
 import { describe, expect, it } from 'vitest';
 import '../src/circuit/catalog';
@@ -73,6 +73,64 @@ void loop() { digitalWrite(9, LOW); delayMicroseconds(2); digitalWrite(9, HIGH);
     expect(values.length).toBeGreaterThan(1);
     expect(values.at(-1)).toBeGreaterThan(73);
     expect(values.at(-1)).toBeLessThan(77);
+    bus.dispose();
+  });
+});
+
+describe('HC-SR04 + HC-05 + I2C LCD (experiment 20 wiring): the distance reaches the phone and the screen', () => {
+  it('the bench distance is printed on the HC-05 TXD line, on the LCD and on Serial', async () => {
+    const hex = await compileSource(`
+#include <SoftwareSerial.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+SoftwareSerial bt(10, 11);
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+void setup() { pinMode(9, OUTPUT); pinMode(8, INPUT); pinMode(13, OUTPUT); bt.begin(9600); Serial.begin(9600); lcd.init(); lcd.backlight(); lcd.print("Phone distance"); bt.println("Distance meter ready"); }
+void loop() { digitalWrite(13, analogRead(A0) < 500 ? HIGH : LOW);
+  digitalWrite(9, LOW); delayMicroseconds(2); digitalWrite(9, HIGH); delayMicroseconds(10); digitalWrite(9, LOW);
+  long d = pulseIn(8, HIGH, 30000); float cm = d * 0.0343 / 2;
+  lcd.setCursor(0, 1); lcd.print(cm, 1); lcd.print(" cm");
+  bt.print("Distance: "); bt.print(cm); bt.println(" cm"); Serial.println(cm); delay(100); }
+`);
+    const board = new Mega2560Board();
+    board.loadHex(hex);
+    let serial = '';
+    board.usart0.onByteTransmit = (b) => {
+      serial += String.fromCharCode(b);
+    };
+    const c = idealWiring(20);
+    const sensorId = c.parts.find((p) => p.kind === 'hc-sr04')!.id;
+    const hcId = c.parts.find((p) => p.kind === 'hc-05')!.id;
+    const lcdId = c.parts.find((p) => p.kind === 'lcd1602-i2c')!.id;
+    const bench = { ...DEFAULT_BENCH, module: { [sensorId]: { dist: 150 } } };
+    const bus = new Bus(board, new Netlist(c), c, bench);
+    // the LDR divider is solved by the circuit solver in the app; here the ADC sees its voltage directly
+    board.setAnalogVoltage(0, 1.0); // dark room (≈ 204 of 1023)
+    let toPhone = '';
+    let lcdLines: string[] = [];
+    // LiquidCrystal_I2C::init() sleeps about a second before the first command
+    for (let i = 0; i < 12; i++) {
+      runMs(board, bus, 150);
+      const reports = bus.takeReports();
+      const bytes = reports[hcId]?.['rx'];
+      if (Array.isArray(bytes)) toPhone += String.fromCharCode(...(bytes as number[]));
+      const lines = reports[lcdId]?.['lines'];
+      if (Array.isArray(lines)) lcdLines = lines as string[];
+    }
+    expect(toPhone).toContain('Distance meter ready');
+    expect(lcdLines[0]?.trimEnd()).toBe('Phone distance');
+    expect(lcdLines[1]).toMatch(/^(149|150)\.\d cm/);
+    expect(board.pinState(13), 'night light on in the dark').toBe(1 /* PinState.High */);
+    board.setAnalogVoltage(0, 4.0); // daylight (≈ 818)
+    runMs(board, bus, 300);
+    expect(board.pinState(13), 'night light off in daylight').toBe(0 /* PinState.Low */);
+    const sent = [...toPhone.matchAll(/Distance: ([\d.]+) cm/g)].map((m) => Number(m[1]));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.at(-1)).toBeGreaterThan(147);
+    expect(sent.at(-1)).toBeLessThan(153);
+    const shown = serial.split(/\r?\n/).filter(Boolean).map(Number);
+    expect(shown.at(-1)).toBeGreaterThan(147);
+    expect(shown.at(-1)).toBeLessThan(153);
     bus.dispose();
   });
 });
