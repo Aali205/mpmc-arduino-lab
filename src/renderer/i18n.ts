@@ -187,6 +187,7 @@ export const S = {
   phoneCalibrate: { en: 'Phone is 1 m away now', ar: 'الهاتف الآن على بعد متر' },
   phoneCalibrated: { en: 'Calibrated: this signal strength now means 1 m.', ar: 'تمت المعايرة: قوة الإشارة هذه تعني الآن متراً واحداً.' },
   phoneNoWebBluetooth: { en: 'Bluetooth LE is not available in this window.', ar: 'بلوتوث LE غير متاح في هذه النافذة.' },
+  phoneSignalAuto: { en: 'This experiment measures the real phone distance from its Bluetooth signal strength: in the phone app switch on "Advertise for distance", then press "Find phone" here. Choose "phone slider" above to set the distance by hand instead.', ar: 'هذه التجربة تقيس مسافة الهاتف الحقيقية من قوة إشارة البلوتوث: فعّل "الإعلان للمسافة" في تطبيق الهاتف ثم اضغط "ابحث عن الهاتف" هنا. اختر "مسطرة الهاتف" أعلاه لتحديد المسافة يدوياً بدلاً من ذلك.' },
   phoneSignalFailed: { en: 'Phone not found. In the phone app switch on "Advertise for distance" and try again', ar: 'لم يُعثر على الهاتف. فعّل "الإعلان للمسافة" في تطبيق الهاتف وحاول مجدداً' },
   phoneIdle: { en: 'not linked', ar: 'غير مربوط' },
   phoneWaiting: { en: 'waiting for the phone…', ar: 'بانتظار الهاتف…' },

@@ -10,6 +10,7 @@
  * strength (RSSI) from which an *approximate* distance is estimated and fed
  * to an HC-SR04 on the bench. Protocol: android/README.md.
  */
+import type { Experiment } from '../experiments/catalog';
 import type { PhoneLinkState, PhonePort } from '../shared/ipc';
 import { type PhoneControl, cleanHc05Name, nameLine, phoneSplitter } from '../shared/phoneProtocol';
 import { onLangChange, t } from './i18n';
@@ -52,6 +53,13 @@ export interface PhoneLink {
   onModuleRx(partId: string, bytes: number[]): void;
   /** true while the phone's bytes are routed into this part */
   linksPart(partId: string): boolean;
+  /**
+   * The experiment on screen changed. One that asks for `phoneDistance: 'signal'`
+   * switches the HC-SR04 distance to the phone's signal strength and explains the
+   * two phone-side steps; leaving it goes back to the phone slider (unless the
+   * student picked the signal source by hand).
+   */
+  setExperiment(e: Experiment): void;
 }
 
 type DistanceSource = 'off' | 'slider' | 'signal';
@@ -64,6 +72,8 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   let lastSeen = 0;
   let sensors = true;
   let distanceSource: DistanceSource = 'slider';
+  /** the signal source was chosen by the experiment, not by the student */
+  let autoSignal = false;
   let rssi1m = Number(localStorage.getItem(RSSI_KEY) ?? -62);
   let rssi: number | null = null;
   let metres: number | null = null;
@@ -241,8 +251,26 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   distSel.value = distanceSource;
   distSel.addEventListener('change', () => {
     distanceSource = distSel.value as DistanceSource;
+    autoSignal = false;
+    signalMsg.textContent = '';
     render();
   });
+  const setExperiment = (e: Experiment): void => {
+    if (e.phoneDistance === 'signal') {
+      if (distanceSource !== 'signal') {
+        distanceSource = 'signal';
+        autoSignal = true;
+      }
+      if (autoSignal) signalMsg.textContent = t('phoneSignalAuto');
+    } else if (autoSignal) {
+      distanceSource = 'slider';
+      autoSignal = false;
+      signalMsg.textContent = '';
+      if (device) stopSignal();
+    }
+    distSel.value = distanceSource;
+    render();
+  };
   const btnSignal = document.createElement('button');
   btnSignal.className = 'small';
   const btnCal = document.createElement('button');
@@ -359,5 +387,6 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
       if (link.open && partId === hc05()) void bridge.phoneWrite(bytes);
     },
     linksPart: (partId) => link.open && partId === hc05(),
+    setExperiment,
   };
 }

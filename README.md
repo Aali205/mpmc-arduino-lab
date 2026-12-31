@@ -71,10 +71,12 @@ teacher passcode.
   counter, 74HC595 LEDs, joystick, keypad lock, Bluetooth LED control
   (HC-05 over SoftwareSerial, with the phone terminal), and the phone
   station (HC-SR04 + HC-05 + LCD 16×2 I2C + LDR night light, all
-  pre-wired: open the 📱 Phone panel, connect the phone app, and its
-  Distance slider shows live on the LCD and comes back as centimetres on
-  the phone, while the phone's light sensor switches the LED on in the
-  dark).
+  pre-wired: choosing it opens the 📱 Phone panel and takes the sensor's
+  distance from the phone's Bluetooth signal strength, a rough estimate
+  of the real phone-to-PC distance; it shows live on the LCD and comes
+  back as centimetres on the phone, the phone's light sensor switches the
+  LED on in the dark, and the phone's quick buttons force the LED on, off
+  or blinking).
 
 
 ### Bundled Arduino libraries (0.6.1)

@@ -2,6 +2,7 @@
  * The module bus against the real emulator and real compiled sketches:
  * HC-05 over SoftwareSerial (both directions), HC-SR04 with pulseIn, both together (experiment 20).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/circuit/catalog';
 import { Netlist } from '../src/circuit/netlist';
@@ -79,19 +80,7 @@ void loop() { digitalWrite(9, LOW); delayMicroseconds(2); digitalWrite(9, HIGH);
 
 describe('HC-SR04 + HC-05 + I2C LCD (experiment 20 wiring): the distance reaches the phone and the screen', () => {
   it('the bench distance is printed on the HC-05 TXD line, on the LCD and on Serial', async () => {
-    const hex = await compileSource(`
-#include <SoftwareSerial.h>
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
-SoftwareSerial bt(10, 11);
-LiquidCrystal_I2C lcd(0x27, 16, 2);
-void setup() { pinMode(9, OUTPUT); pinMode(8, INPUT); pinMode(13, OUTPUT); bt.begin(9600); Serial.begin(9600); lcd.init(); lcd.backlight(); lcd.print("Phone distance"); bt.println("Distance meter ready"); }
-void loop() { digitalWrite(13, analogRead(A0) < 500 ? HIGH : LOW);
-  digitalWrite(9, LOW); delayMicroseconds(2); digitalWrite(9, HIGH); delayMicroseconds(10); digitalWrite(9, LOW);
-  long d = pulseIn(8, HIGH, 30000); float cm = d * 0.0343 / 2;
-  lcd.setCursor(0, 1); lcd.print(cm, 1); lcd.print(" cm");
-  bt.print("Distance: "); bt.print(cm); bt.println(" cm"); Serial.println(cm); delay(100); }
-`);
+    const hex = await compileSource(readFileSync('sketches/solutions/20-bluetooth-distance.ino', 'utf8'));
     const board = new Mega2560Board();
     board.loadHex(hex);
     let serial = '';
@@ -108,8 +97,8 @@ void loop() { digitalWrite(13, analogRead(A0) < 500 ? HIGH : LOW);
     board.setAnalogVoltage(0, 1.0); // dark room (≈ 204 of 1023)
     let toPhone = '';
     let lcdLines: string[] = [];
-    // LiquidCrystal_I2C::init() sleeps about a second before the first command
-    for (let i = 0; i < 12; i++) {
+    // LiquidCrystal_I2C::init() sleeps about a second before the first command; the loop runs every 500 ms
+    for (let i = 0; i < 20; i++) {
       runMs(board, bus, 150);
       const reports = bus.takeReports();
       const bytes = reports[hcId]?.['rx'];
@@ -122,15 +111,35 @@ void loop() { digitalWrite(13, analogRead(A0) < 500 ? HIGH : LOW);
     expect(lcdLines[1]).toMatch(/^(149|150)\.\d cm/);
     expect(board.pinState(13), 'night light on in the dark').toBe(1 /* PinState.High */);
     board.setAnalogVoltage(0, 4.0); // daylight (≈ 818)
-    runMs(board, bus, 300);
+    runMs(board, bus, 1200);
     expect(board.pinState(13), 'night light off in daylight').toBe(0 /* PinState.Low */);
     const sent = [...toPhone.matchAll(/Distance: ([\d.]+) cm/g)].map((m) => Number(m[1]));
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.at(-1)).toBeGreaterThan(147);
     expect(sent.at(-1)).toBeLessThan(153);
-    const shown = serial.split(/\r?\n/).filter(Boolean).map(Number);
+    const shown = [...serial.matchAll(/Distance: ([\d.]+) cm, light \d+/g)].map((m) => Number(m[1]));
     expect(shown.at(-1)).toBeGreaterThan(147);
     expect(shown.at(-1)).toBeLessThan(153);
+    // the phone's "LED ON" quick button overrides the night light; "A" hands it back
+    const type = (line: string): void => {
+      for (const ch of line + '\n') bus.pushEvent({ partId: hcId, key: 'byte', value: ch.charCodeAt(0) });
+    };
+    const collect = (ms: number): string => {
+      let out = '';
+      for (let t = 0; t < ms; t += 100) {
+        runMs(board, bus, 100);
+        const bytes = bus.takeReports()[hcId]?.['rx'];
+        if (Array.isArray(bytes)) out += String.fromCharCode(...(bytes as number[]));
+      }
+      return out;
+    };
+    type('LED ON');
+    const ack = collect(1200);
+    expect(ack).toContain('LED mode: on');
+    expect(board.pinState(13), 'LED forced on in daylight').toBe(1 /* PinState.High */);
+    type('A');
+    expect(collect(1200)).toContain('LED mode: auto');
+    expect(board.pinState(13), 'night light again').toBe(0 /* PinState.Low */);
     bus.dispose();
   });
 });

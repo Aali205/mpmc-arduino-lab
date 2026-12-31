@@ -770,6 +770,8 @@ const ok14 = Object.values(checks14).every(Boolean);
 // --- Scenario 15: experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light)
 await evaluate(`window.__mpmc.setView('board'); window.__mpmc.selectExperiment(20); 0`);
 await sleep(300);
+// choosing the phone station opens the phone panel and takes the distance from the phone's signal strength
+const s15panel = await evaluate(`({ shown: !document.getElementById('phone-card').hidden, source: document.querySelectorAll('#phone-card select.phone-select')[1]?.value, msg: document.querySelectorAll('#phone-card .phone-msg')[1]?.textContent ?? '' })`);
 await evaluate(`document.getElementById('btn-solution').click(); 0`);
 await sleep(300);
 const s15wiring = await evaluate(`({ parts: document.querySelectorAll('#bench .part').length, wires: document.querySelectorAll('#bench .wire-g').length, title: document.getElementById('exp-title').textContent, kinds: window.__mpmc.store.circuit.parts.map(p => p.kind).sort().join(',') })`);
@@ -788,12 +790,22 @@ const s15night = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .
 await evaluate(`(() => { const id = window.__mpmc.store.circuit.parts.find(p => p.kind === 'hc-05').id; window.__mpmc.store.select({ kind: 'part', id }); return 0; })()`);
 await sleep(400);
 const s15phone = await evaluate(`document.querySelector('#inspector .phone-log')?.textContent ?? ''`);
+// the phone's "LED OFF" quick button wins over the night light (room still dark), "A" gives it back
+await evaluate(`(() => { const i = document.querySelector('#inspector .phone-row input'); i.value = 'LED OFF'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 0; })()`);
+await sleep(1500);
+const s15off = await evaluate(`({ glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0), lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), log: document.querySelector('#inspector .phone-log')?.textContent ?? '' })`);
+await evaluate(`(() => { const i = document.querySelector('#inspector .phone-row input'); i.value = 'A'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 0; })()`);
+await sleep(1500);
+const s15auto = await evaluate(`({ glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0), log: document.querySelector('#inspector .phone-log')?.textContent ?? '' })`);
 await screenshot('.tmp/smoke-phone-station.png');
 await evaluate(`document.getElementById('btn-stop').click(); 0`);
 await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.8'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
 await sleep(300);
-console.log('scenario 15:', JSON.stringify({ ...s15wiring, check: s15check, day: s15day, night: s15night, phone: s15phone.trim().split(String.fromCharCode(10)).slice(-2) }));
+console.log('scenario 15:', JSON.stringify({ ...s15wiring, panel: s15panel, check: s15check, day: s15day, night: s15night, phone: s15phone.trim().split(String.fromCharCode(10)).slice(-2), off: { glow: s15off.glow, lcd: s15off.lcd }, auto: s15auto.glow }));
 const checks15 = {
+  signalSource: s15panel.shown === true && s15panel.source === 'signal' && /Advertise for distance|الإعلان للمسافة/.test(s15panel.msg),
+  phoneLedOff: s15off.glow < 0.1 && /OFF/.test(s15off.lcd[1] ?? '') && /LED mode: off/.test(s15off.log),
+  phoneLedAuto: s15auto.glow > 0.3 && /LED mode: auto/.test(s15auto.log),
   solutionPlaced: s15wiring.parts === 7 && s15wiring.wires === 17 && /HC-SR04|phone|Phone/.test(s15wiring.title) && s15wiring.kinds === 'hc-05,hc-sr04,lcd1602-i2c,ldr,led,resistor,resistor',
   wiringOk: /ok/.test(s15check.cls),
   lcdTitle: /Phone distance/.test(s15day.lcd[0] ?? ''),

@@ -272,13 +272,21 @@ function renderModeHint(): void {
 }
 
 let circuitSendQueued = false;
+/** the circuit the simulator has; selecting a part also emits a store change, and that must not rebuild the bench */
+let lastSentCircuit = '';
 function circuitChanged(): void {
   if (circuitSendQueued) return;
   circuitSendQueued = true;
-  requestAnimationFrame(() => {
+  // a timer, not requestAnimationFrame: a covered or minimised window gets no
+  // frames, and the bench must still reach the simulator (phone in hand, lab window behind)
+  setTimeout(() => {
     circuitSendQueued = false;
-    send({ type: 'setCircuit', circuit: store.circuit });
-    localStorage.setItem(keyCircuit(currentId), JSON.stringify(store.circuit));
+    const json = JSON.stringify(store.circuit);
+    if (json !== lastSentCircuit) {
+      lastSentCircuit = json;
+      send({ type: 'setCircuit', circuit: store.circuit });
+      localStorage.setItem(keyCircuit(currentId), json);
+    }
     $<HTMLButtonElement>('btn-undo').disabled = !store.canUndo;
     $<HTMLButtonElement>('btn-redo').disabled = !store.canRedo;
   });
@@ -314,6 +322,8 @@ function selectExperiment(id: number): void {
   plotter.setSeries(e.pins.map((p, i) => ({ pin: expPin(p), label: `${pinLabel(expPin(p))} ${p.role}`, color: PLOT_COLORS[i % PLOT_COLORS.length]! })));
   renderSidebar();
   renderCard();
+  phoneLink.setExperiment(e);
+  if (e.phoneDistance) showPhonePanel(true); // the phone is part of this experiment: bring its panel up
   compileOutput.textContent = '';
   setStatus(t('ready'));
 }
@@ -389,10 +399,11 @@ $('btn-qr').addEventListener('click', () => {
   document.body.appendChild(overlay);
 });
 
-$('btn-phone').addEventListener('click', () => {
-  phoneCard.hidden = !phoneCard.hidden;
-  $('btn-phone').classList.toggle('active', !phoneCard.hidden);
-});
+function showPhonePanel(show: boolean): void {
+  phoneCard.hidden = !show;
+  $('btn-phone').classList.toggle('active', show);
+}
+$('btn-phone').addEventListener('click', () => showPhonePanel(phoneCard.hidden === true));
 $('btn-zoom-in').addEventListener('click', () => wb.zoomBy(1.25));
 $('btn-zoom-out').addEventListener('click', () => wb.zoomBy(1 / 1.25));
 $('btn-zoom-fit').addEventListener('click', () => wb.zoomFit());

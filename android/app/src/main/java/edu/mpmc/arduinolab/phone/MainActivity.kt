@@ -444,7 +444,11 @@ class MainActivity : AppCompatActivity(), BluetoothLink.Listener, Advertiser.Lis
             terminal.delete(0, terminal.length - TERMINAL_LIMIT)
         }
         tvTerminal.text = terminal.toString()
-        terminalScroll.post { terminalScroll.fullScroll(View.FOCUS_DOWN) }
+        // Keep the newest line in view. scrollTo() only moves the terminal's own
+        // scroller: fullScroll(FOCUS_DOWN) also moved the focus (so the text box
+        // lost the keyboard) and asked the page to scroll the terminal on screen
+        // every half second, which pushed the text box under the keyboard.
+        terminalScroll.post { terminalScroll.scrollTo(0, tvTerminal.bottom) }
     }
 
     // ---- 3. Sensors ----
