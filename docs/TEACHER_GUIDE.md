@@ -94,6 +94,14 @@ expected value as correct or not. **Solution** loads the reference program.
 Assembler errors show under the editor with the line number. Nothing here needs
 the Arduino toolchain, so it also works in the browser demo.
 
+Students (or you) can add register experiments of their own: the
+**+ New register experiment** row at the end of the list asks for a title and
+goal (Arabic / English), the bytes to preload in memory (`2000: 7F 85`, one
+block per line, hex), the expected result at `HLT` (`A = 0CH, M[2100H] = 0CH,
+PORT 01H = 03H`) and whether the program in the editor is its solution. It is
+numbered after the twelve built-in ones, kept on that PC, judged by **Check
+result** like any other, and can be edited or deleted.
+
 ## 3d. Drawing the diagram of a custom experiment
 
 A custom experiment (made with **+ New experiment**) has no ready diagram, so its
@@ -240,6 +248,13 @@ HX711، تسارع MPU6050، البطاقة على قارئ RFID، طرفية ا
 النتيجة** يشغّل برنامج الطالب ويبلّغ عن كل قيمة متوقعة إن كانت صحيحة أم لا.
 **الحل** يحمّل البرنامج المرجعي. أخطاء المجمّع تظهر أسفل المحرر مع رقم السطر.
 لا شيء هنا يحتاج أدوات الأردوينو، لذا يعمل أيضاً في النسخة المتصفحية.
+
+يستطيع الطالب (أو المدرّس) إضافة تجارب مسجلات خاصة: سطر **+ تجربة مسجلات
+جديدة** في آخر القائمة يطلب العنوان والهدف (عربي / إنجليزي)، والبايتات التي
+تُحمَّل في الذاكرة قبل التشغيل (`2000: 7F 85`، كتلة في كل سطر بالست عشري)،
+والنتيجة المتوقعة عند `HLT` (`A = 0CH, M[2100H] = 0CH, PORT 01H = 03H`)، وهل
+البرنامج الموجود في المحرر هو حلّها. تُرقَّم بعد التجارب الاثنتي عشرة الجاهزة،
+وتبقى على ذلك الجهاز، ويحكم عليها **تحقق من النتيجة** كغيرها، ويمكن تعديلها أو حذفها.
 
 ## ٣د. رسم المخطط الكهربائي لتجربة مخصصة
 

@@ -7,6 +7,7 @@
 // experiment (create, reference wiring, edit, reload, delete), 10 an HC-SR04 module
 // experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial,
 // 13 a custom experiment's hand-drawn circuit diagram (editor, drag, wire, save, reopen),
+// 14 a student-made register experiment (dialog, check, reload, edit, bad input, delete),
 // 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
 //   MPMC_REMOTE_DEBUG_PORT=9333 npm run dev     (in one terminal)
@@ -708,6 +709,63 @@ console.log('scenario 13:', JSON.stringify({ ...s13before, ...s13open, drag: s13
 console.log('scenario 13 checks:', JSON.stringify(checks13));
 const ok13 = Object.values(checks13).every(Boolean);
 
+// --- Scenario 14: a student adds a register experiment of their own ---------
+await evaluate(`window.__mpmc.setView('registers'); 0`);
+const SUM3 = ['; add the three bytes at 2000H', 'LXI H,2000H', 'MOV A,M', 'INX H', 'ADD M', 'INX H', 'ADD M', 'STA 2050H', 'HLT', ''].join(String.fromCharCode(10));
+await evaluate(`window.__mpmc.registers.setSource(${JSON.stringify(SUM3)}); 0`);
+await evaluate(`document.getElementById('reg-add-exp').click(); 0`);
+await sleep(300);
+const s14open = await evaluate(`({ open: document.getElementById('dlg-reg-custom').open, useProgram: document.getElementById('reg-custom-use-program').checked, heading: document.getElementById('reg-custom-heading').textContent })`);
+await evaluate(`document.getElementById('reg-custom-title-ar').value = 'جمع ثلاثة أعداد'; document.getElementById('reg-custom-title-en').value = 'Sum of three bytes'; document.getElementById('reg-custom-desc-en').value = 'Add the three bytes at 2000H and store the sum at 2050H.'; document.getElementById('reg-custom-memory').value = '2000: 01 02 03'; document.getElementById('reg-custom-expect').value = 'A = 06H, M[2050H] = 06H'; 0`);
+const s14saveOk = await evaluate(`window.__mpmc.registers.saveCustomDialog()`);
+await sleep(300);
+const s14saved = await evaluate(`(() => { const r = window.__mpmc.registers; const li = document.querySelectorAll('#reg-exp-list li:not(.add)'); return { closed: !document.getElementById('dlg-reg-custom').open, count: li.length, customs: document.querySelectorAll('#reg-exp-list li.custom').length, active: document.querySelector('#reg-exp-list li.active')?.dataset.id, current: r.currentId(), desc: document.getElementById('reg-exp-desc').textContent, expected: document.getElementById('reg-check-out').textContent, mem: [r.timeline.cpu.mem[0x2000], r.timeline.cpu.mem[0x2001], r.timeline.cpu.mem[0x2002]], memBase: document.getElementById('reg-goto').value, editBtn: !document.getElementById('reg-edit-exp').hidden, stored: JSON.parse(localStorage.getItem('mpmc.reg.custom')).length, solutionKept: window.__mpmc.getCustoms !== undefined && r.getCustoms()[0].solution.includes('STA 2050H') }; })()`);
+// the saved program passes its own check; the template does not; Solution brings the program back
+const s14check = await evaluate(`JSON.stringify(window.__mpmc.registers.check())`);
+await sleep(200);
+const s14done = await evaluate(`document.querySelector('#reg-exp-list li.custom.done') !== null`);
+await evaluate(`window.__mpmc.registers.newProgram(); 0`);
+const s14fail = await evaluate(`JSON.stringify(window.__mpmc.registers.check())`);
+await evaluate(`window.__mpmc.registers.solution(); 0`);
+const s14solution = await evaluate(`window.__mpmc.registers.getSource().includes('STA 2050H')`);
+await screenshot('.tmp/smoke-reg-custom.png');
+// it survives a restart
+await send('Page.reload');
+await sleep(2500);
+await waitReady();
+await evaluate(`window.__mpmc.setView('registers'); 0`);
+await sleep(300);
+const s14reload = await evaluate(`({ count: document.querySelectorAll('#reg-exp-list li:not(.add)').length, current: window.__mpmc.registers.currentId(), title: document.querySelector('#reg-exp-list li.active .t1')?.textContent })`);
+// editing keeps the program and re-reads the fields
+await evaluate(`window.__mpmc.registers.openCustomDialog('rc1'); 0`);
+await sleep(200);
+const s14edit = await evaluate(`({ memory: document.getElementById('reg-custom-memory').value, expect: document.getElementById('reg-custom-expect').value, useProgram: document.getElementById('reg-custom-use-program').checked })`);
+await evaluate(`document.getElementById('reg-custom-expect').value = 'A = 06H'; 0`);
+const s14editOk = await evaluate(`window.__mpmc.registers.saveCustomDialog()`);
+await sleep(200);
+const s14edited = await evaluate(`(() => { const c = window.__mpmc.registers.getCustoms()[0]; return { expect: c.expect.length, solution: c.solution.includes('STA 2050H'), done: document.querySelector('#reg-exp-list li.custom.done') !== null }; })()`);
+// a bad expected result is refused with a message and the dialog stays open
+await evaluate(`window.__mpmc.registers.openCustomDialog(null); document.getElementById('reg-custom-title-en').value = 'x'; document.getElementById('reg-custom-expect').value = 'A = '; 0`);
+const s14badOk = await evaluate(`window.__mpmc.registers.saveCustomDialog()`);
+const s14bad = await evaluate(`({ open: document.getElementById('dlg-reg-custom').open, error: document.getElementById('reg-custom-error').textContent })`);
+await evaluate(`document.getElementById('dlg-reg-custom').close(); 0`);
+// delete goes back to experiment 1
+await evaluate(`window.confirm = () => true; window.__mpmc.registers.deleteCustom('rc1'); 0`);
+await sleep(200);
+const s14deleted = await evaluate(`({ count: document.querySelectorAll('#reg-exp-list li:not(.add)').length, current: window.__mpmc.registers.currentId(), stored: localStorage.getItem('mpmc.reg.custom') })`);
+console.log('scenario 14:', JSON.stringify({ s14open, s14saveOk, s14saved, s14check, s14done, s14fail, s14solution, s14reload, s14edit, s14editOk, s14edited, s14badOk, s14bad, s14deleted }));
+const checks14 = {
+  dialogOpens: s14open.open && s14open.useProgram && s14open.heading.length > 0,
+  saved: s14saveOk === true && s14saved.closed && s14saved.count === 13 && s14saved.customs === 1 && s14saved.active === 'rc1' && s14saved.current === 'rc1' && /2050H/.test(s14saved.desc) && /M\[2050H\] = 06H/.test(s14saved.expected) && s14saved.mem.join() === '1,2,3' && s14saved.memBase === '2000' && s14saved.editBtn && s14saved.stored === 1 && s14saved.solutionKept,
+  checkJudges: /"ok":true/.test(s14check) && s14done && /"ok":false/.test(s14fail) && /got|الناتج/.test(s14fail) && s14solution,
+  survivesRestart: s14reload.count === 13 && s14reload.current === 'rc1' && /Sum of three bytes|جمع ثلاثة أعداد/.test(s14reload.title),
+  editable: s14edit.memory === '2000: 01 02 03' && s14edit.expect === 'A = 06H, M[2050H] = 06H' && s14edit.useProgram === false && s14editOk === true && s14edited.expect === 1 && s14edited.solution && s14edited.done === false,
+  refusesBadInput: s14badOk === false && s14bad.open && s14bad.error.length > 0,
+  deletes: s14deleted.count === 12 && s14deleted.current === 'r1' && s14deleted.stored === '[]',
+};
+console.log('scenario 14 checks:', JSON.stringify(checks14));
+const ok14 = Object.values(checks14).every(Boolean);
+
 // --- Arabic screenshot of the finished state ------------------------------
 await selectSketch(7);
 await click('btn-autowire');
@@ -717,8 +775,8 @@ await sleep(300);
 await screenshot('.tmp/smoke-ar.png');
 await setLang('en');
 
-console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13 });
-const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13;
+console.log({ ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10, ok11, ok12, ok13, ok14 });
+const ok = ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && ok12 && ok13 && ok14;
 console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED');
 if (process.argv.includes('--close')) {
   // Closing the only window quits the app (see main/index.ts), which also ends `electron-vite dev`.

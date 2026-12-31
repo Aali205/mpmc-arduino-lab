@@ -244,7 +244,11 @@
             <div class="card-head"><span data-i18n="regExperiments"></span></div>
             <ul id="reg-exp-list" class="exp-list"></ul>
             <p id="reg-exp-desc" class="exp-desc"></p>
-            <div class="btn-row"><button id="reg-check" class="teal" data-i18n="regCheck"></button></div>
+            <div class="btn-row">
+              <button id="reg-check" class="teal" data-i18n="regCheck"></button>
+              <button id="reg-edit-exp" class="small" data-i18n="editExperiment" hidden></button>
+              <button id="reg-delete-exp" class="small danger" data-i18n="deleteExperiment" hidden></button>
+            </div>
             <div id="reg-check-out" class="reg-check"></div>
           </div>
           <div class="card reg-mem-card">
@@ -333,6 +337,29 @@
         <div class="btn-row end">
           <button value="cancel" class="small" data-i18n="cancel"></button>
           <button id="btn-save-custom" type="button" class="teal small" data-i18n="save"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-reg-custom" class="dlg">
+      <form method="dialog" class="dlg-body">
+        <h2 id="reg-custom-heading" data-i18n="regNewExperiment"></h2>
+        <p class="hint" data-i18n="regCustomIntro"></p>
+        <div class="field-row">
+          <label class="field"><span data-i18n="customTitleAr"></span><input id="reg-custom-title-ar" type="text" maxlength="80" dir="rtl" /></label>
+          <label class="field"><span data-i18n="customTitleEn"></span><input id="reg-custom-title-en" type="text" maxlength="80" dir="ltr" /></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span data-i18n="customDescAr"></span><textarea id="reg-custom-desc-ar" rows="3" maxlength="600" dir="rtl"></textarea></label>
+          <label class="field"><span data-i18n="customDescEn"></span><textarea id="reg-custom-desc-en" rows="3" maxlength="600" dir="ltr"></textarea></label>
+        </div>
+        <label class="field"><span data-i18n="regCustomMemory"></span><textarea id="reg-custom-memory" rows="2" maxlength="600" dir="ltr" spellcheck="false" placeholder="2000: 7F 85"></textarea><span class="hint" data-i18n="regCustomMemoryHint"></span></label>
+        <label class="field"><span data-i18n="regCustomExpect"></span><input id="reg-custom-expect" type="text" maxlength="300" dir="ltr" spellcheck="false" placeholder="A = 0CH, M[2100H] = 0CH, PORT 01H = 03H" /><span class="hint" data-i18n="regCustomExpectHint"></span></label>
+        <label class="check-label"><input id="reg-custom-use-program" type="checkbox" /> <span data-i18n="regCustomUseProgram"></span></label>
+        <div id="reg-custom-error" class="err-line"></div>
+        <div class="btn-row end">
+          <button value="cancel" class="small" data-i18n="cancel"></button>
+          <button id="btn-save-reg-custom" type="button" class="teal small" data-i18n="save"></button>
         </div>
       </form>
     </dialog>

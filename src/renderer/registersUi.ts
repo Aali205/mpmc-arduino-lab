@@ -11,7 +11,8 @@ import { EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
-import { REG_EXPERIMENTS, REG_TEMPLATE, regExperimentById, type RegCheck, type RegExperiment } from '../experiments/registers';
+import { buildRegCustom, isRegCustom, nextRegCustomId, parseRegCustomList, toRegInput, type RegCustomExperiment } from '../experiments/regCustom';
+import { REG_EXPERIMENTS, REG_TEMPLATE, type RegCheck, type RegExperiment } from '../experiments/registers';
 import { assemble, type Program } from '../registers/assembler';
 import type { RegName, Regs, StepRecord } from '../registers/cpu';
 import { hex2, hex4, MNEMONICS, PAIR_NAMES, PUSH_NAMES, REG_NAMES } from '../registers/isa';
@@ -20,6 +21,7 @@ import { getLang, onLangChange, otherLang, t, tm } from './i18n';
 
 const KEY_EXP = 'mpmc.reg.exp';
 const KEY_DONE = 'mpmc.reg.done';
+const KEY_CUSTOM = 'mpmc.reg.custom';
 const keySrc = (id: string): string => `mpmc.reg.src.${id}`;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -382,6 +384,12 @@ export interface RegistersUi {
   solution(): void;
   newProgram(): void;
   check(): { ok: boolean; lines: string[] };
+  /** the student's own register experiments */
+  openCustomDialog(id: string | null): void;
+  saveCustomDialog(): boolean;
+  deleteCustom(id: string): void;
+  getCustoms(): readonly RegCustomExperiment[];
+  currentId(): string;
   /** the pane became visible */
   shown(): void;
 }
@@ -412,8 +420,12 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
   const speed = $<HTMLSelectElement>('reg-speed');
 
   let program: Program | null = null;
+  let customs: RegCustomExperiment[] = parseRegCustomList(localStorage.getItem(KEY_CUSTOM));
+  const saveCustoms = (): void => localStorage.setItem(KEY_CUSTOM, JSON.stringify(customs));
+  const allExperiments = (): readonly RegExperiment[] => [...REG_EXPERIMENTS, ...customs];
+  const expById = (id: string): RegExperiment | undefined => allExperiments().find((e) => e.id === id);
   let currentId = localStorage.getItem(KEY_EXP) ?? REG_EXPERIMENTS[0]!.id;
-  if (!regExperimentById(currentId)) currentId = REG_EXPERIMENTS[0]!.id;
+  if (!expById(currentId)) currentId = REG_EXPERIMENTS[0]!.id;
   const done = new Set<string>(JSON.parse(localStorage.getItem(KEY_DONE) ?? '[]') as string[]);
   /** bytes the student typed into the memory grid (kept across loads) */
   const userMem = new Map<number, number>();
@@ -570,7 +582,7 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
   }
 
   function preloadBlocks(): { addr: number; bytes: number[] }[] {
-    const exp = regExperimentById(currentId);
+    const exp = expById(currentId);
     const blocks = exp ? exp.memory.map((b) => ({ addr: b.addr, bytes: [...b.bytes] })) : [];
     for (const [addr, v] of userMem) blocks.push({ addr, bytes: [v] });
     return blocks;
@@ -612,8 +624,9 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
   // ---- experiments
   function renderExperiments(): void {
     expList.replaceChildren(
-      ...REG_EXPERIMENTS.map((e, i) => {
-        const li = el('li', (e.id === currentId ? 'active ' : '') + (done.has(e.id) ? 'done' : ''));
+      ...allExperiments().map((e, i) => {
+        const li = el('li', (e.id === currentId ? 'active ' : '') + (done.has(e.id) ? 'done ' : '') + (isRegCustom(e) ? 'custom' : ''));
+        li.dataset['id'] = e.id;
         const n = el('span', 'n', String(i + 1));
         const titles = el('div');
         titles.append(el('div', 't1', tm(e.title)), el('div', 't2', e.title[otherLang()]));
@@ -623,17 +636,25 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
         return li;
       }),
     );
-    const exp = regExperimentById(currentId);
+    const add = el('li', 'add');
+    add.id = 'reg-add-exp';
+    add.append(el('span', 'n', '+'), el('div', 't1', t('regNewExperiment')));
+    add.addEventListener('click', () => openCustomDialog(null));
+    expList.appendChild(add);
+    const exp = expById(currentId);
     expDesc.textContent = exp ? tm(exp.description) : '';
+    const custom = exp !== undefined && isRegCustom(exp);
+    btnEditExp.hidden = !custom;
+    btnDeleteExp.hidden = !custom;
     renderCheck();
   }
 
   function renderCheck(): void {
     checkOut.replaceChildren();
-    const exp = regExperimentById(currentId);
+    const exp = expById(currentId);
     if (!exp) return;
     const want = el('div', 'hint');
-    want.textContent = `${t('regExpected')}: ${exp.expect.map(describeCheck).join(' · ')}`;
+    want.textContent = `${t('regExpected')}: ${exp.expect.length ? exp.expect.map(describeCheck).join(' · ') : t('regCustomOnlyHalt')}`;
     checkOut.appendChild(want);
     if (lastCheck) {
       for (const it of lastCheck.items) checkOut.appendChild(el('div', it.ok ? 'ok' : 'err', `${it.ok ? '✓' : '✗'} ${it.text}`));
@@ -642,11 +663,11 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
 
   const describeCheck = (c: RegCheck): string => (c.kind === 'reg' ? `${c.reg} = ${hex2(c.value)}H` : c.kind === 'mem' ? `M[${hex4(c.addr)}H] = ${hex2(c.value)}H` : `${t('regPort')} ${hex2(c.port)}H = ${hex2(c.value)}H`);
 
-  function selectExperiment(id: string): void {
-    const exp = regExperimentById(id);
+  function selectExperiment(id: string, keepCurrentSource = true): void {
+    const exp = expById(id);
     if (!exp) return;
     tl.stop();
-    localStorage.setItem(keySrc(currentId), getSource());
+    if (keepCurrentSource) localStorage.setItem(keySrc(currentId), getSource());
     currentId = id;
     localStorage.setItem(KEY_EXP, id);
     userMem.clear();
@@ -660,7 +681,7 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
   }
 
   function check(): { ok: boolean; lines: string[] } {
-    const exp = regExperimentById(currentId)!;
+    const exp = expById(currentId)!;
     const p = load();
     if (p.errors.length) {
       lastCheck = { ok: false, items: [{ text: t('regFixErrors', { n: p.errors.length }), ok: false }] };
@@ -809,13 +830,105 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
     renderCheck();
   }
   function solution(): void {
-    const exp = regExperimentById(currentId);
+    const exp = expById(currentId);
     if (!exp) return;
     lastCheck = null;
+    if (!exp.solution.trim()) {
+      renderCheck();
+      checkOut.appendChild(el('div', 'err', t('regCustomNoSolution')));
+      return;
+    }
     setSource(exp.solution);
     load();
     renderCheck();
   }
+
+  // ---- the student's own experiments
+  const btnEditExp = $<HTMLButtonElement>('reg-edit-exp');
+  const btnDeleteExp = $<HTMLButtonElement>('reg-delete-exp');
+  const dlgCustom = $<HTMLDialogElement>('dlg-reg-custom');
+  const field = (id: string): HTMLInputElement | HTMLTextAreaElement => $<HTMLInputElement | HTMLTextAreaElement>(id);
+  let editingCustomId: string | null = null;
+
+  function openCustomDialog(id: string | null): void {
+    tl.stop();
+    editingCustomId = id;
+    const existing = id === null ? null : customs.find((c) => c.id === id) ?? null;
+    const v = existing ? toRegInput(existing) : { titleAr: '', titleEn: '', descAr: '', descEn: '', memory: '', expect: '', solution: '' };
+    field('reg-custom-title-ar').value = v.titleAr;
+    field('reg-custom-title-en').value = v.titleEn;
+    field('reg-custom-desc-ar').value = v.descAr;
+    field('reg-custom-desc-en').value = v.descEn;
+    field('reg-custom-memory').value = v.memory;
+    field('reg-custom-expect').value = v.expect;
+    // a new experiment usually starts from the program the student just wrote
+    $<HTMLInputElement>('reg-custom-use-program').checked = existing === null;
+    $('reg-custom-error').textContent = '';
+    $('reg-custom-heading').textContent = existing ? t('editExperimentTitle') : t('regNewExperiment');
+    dlgCustom.showModal();
+    field('reg-custom-title-ar').focus();
+  }
+
+  function saveCustomDialog(): boolean {
+    const existing = editingCustomId === null ? null : customs.find((c) => c.id === editingCustomId) ?? null;
+    const useProgram = $<HTMLInputElement>('reg-custom-use-program').checked;
+    const input = {
+      titleAr: field('reg-custom-title-ar').value,
+      titleEn: field('reg-custom-title-en').value,
+      descAr: field('reg-custom-desc-ar').value,
+      descEn: field('reg-custom-desc-en').value,
+      memory: field('reg-custom-memory').value,
+      expect: field('reg-custom-expect').value,
+      solution: useProgram ? getSource() : (existing?.solution ?? ''),
+    };
+    let e: RegCustomExperiment;
+    try {
+      e = buildRegCustom(input, existing?.id ?? nextRegCustomId(customs));
+    } catch (err) {
+      const why = (err as Error).message;
+      $('reg-custom-error').textContent = t(why === 'memory' ? 'regCustomBadMemory' : why === 'expect' ? 'regCustomBadExpect' : 'customTitleRequired');
+      return false;
+    }
+    if (existing) {
+      e.createdAt = existing.createdAt;
+      customs = customs.map((c) => (c.id === existing.id ? e : c));
+      // the expected result may have changed: judge it again
+      done.delete(e.id);
+      localStorage.setItem(KEY_DONE, JSON.stringify([...done]));
+    } else customs = [...customs, e];
+    saveCustoms();
+    dlgCustom.close();
+    if (existing && currentId === e.id) {
+      lastCheck = null;
+      userMem.clear();
+      tl.setPreload(preloadBlocks());
+      load();
+      renderExperiments();
+    } else {
+      selectExperiment(e.id); // a new experiment opens on the template...
+      if (!existing && useProgram) {
+        setSource(e.solution); // ...unless the student's program was saved as its solution: keep working on it
+        load();
+      }
+    }
+    checkOut.appendChild(el('div', 'ok', t('regCustomSaved')));
+    return true;
+  }
+
+  function deleteCustom(id: string): void {
+    if (!customs.some((c) => c.id === id)) return;
+    if (!confirm(t('regConfirmDelete'))) return;
+    customs = customs.filter((c) => c.id !== id);
+    saveCustoms();
+    localStorage.removeItem(keySrc(id));
+    done.delete(id);
+    localStorage.setItem(KEY_DONE, JSON.stringify([...done]));
+    if (currentId === id) selectExperiment(REG_EXPERIMENTS[0]!.id, false); // nothing of the deleted experiment is written back
+    else renderExperiments();
+  }
+  $('btn-save-reg-custom').addEventListener('click', () => saveCustomDialog());
+  btnEditExp.addEventListener('click', () => openCustomDialog(currentId));
+  btnDeleteExp.addEventListener('click', () => deleteCustom(currentId));
   document.addEventListener('keydown', (e) => {
     if (pane.hidden) return;
     const target = e.target as HTMLElement | null;
@@ -842,7 +955,7 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
 
   // ---- boot
   setSource(localStorage.getItem(keySrc(currentId)) ?? REG_TEMPLATE);
-  memBase = regExperimentById(currentId)?.memory[0]?.addr ?? 0x2000;
+  memBase = expById(currentId)?.memory[0]?.addr ?? 0x2000;
   gotoInput.value = hex4(memBase);
   load();
   renderExperiments();
@@ -865,6 +978,11 @@ export function setupRegisters(pane: HTMLElement): RegistersUi {
     solution,
     newProgram,
     check,
+    openCustomDialog,
+    saveCustomDialog,
+    deleteCustom,
+    getCustoms: () => customs,
+    currentId: () => currentId,
     shown: () => view.requestMeasure(),
   };
 }

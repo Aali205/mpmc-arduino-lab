@@ -238,6 +238,13 @@ sim8085 use), assembles it and watches it run register by register.
   reverse copy with two pointers, a counter on an output port and `PUSH`/`POP`.
   **Check result** runs the student's program and compares A, memory or the
   port with the expected values.
+* **Your own register experiments (0.10)**: the **+ New register experiment**
+  row at the end of the list opens a form: title and goal in Arabic and
+  English, the data to preload in memory (`2000: 7F 85`, one block per line),
+  the expected result at `HLT` (`A = 0CH, M[2100H] = 0CH, PORT 01H = 03H`) and
+  a tick to save the program currently in the editor as its solution. The
+  experiment is numbered after the built-in ones, saved on that PC, judged by
+  **Check result** like any other, and has **Edit** and **Delete** buttons.
 
 The processor core is in `src/registers/` (instruction table, two-pass
 assembler, CPU with exact 8085 flag rules, timeline) and is tested in
