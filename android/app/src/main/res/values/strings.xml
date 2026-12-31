@@ -13,7 +13,7 @@
     <string name="chooser_bluetooth">Bluetooth</string>
     <string name="chooser_bluetooth_hint">The PC (or a real HC-05) is paired with this phone. Terminal, quick buttons, sensors and the proximity beacon.</string>
     <string name="chooser_wifi">WiFi</string>
-    <string name="chooser_wifi_hint">Phone and PC on the same WiFi: scan the QR code in the lab's Phone panel or type the PC's address. Terminal, quick buttons and sensors.</string>
+    <string name="chooser_wifi_hint">Phone and PC on the same WiFi: scan the QR code in the lab\'s Phone panel or type the PC\'s address. Terminal, quick buttons and sensors.</string>
     <string name="chooser_footer">Your choice is remembered. "Change connection" at the top of the lab screen brings you back here.</string>
     <string name="glyph_bluetooth">BT</string>
     <string name="glyph_wifi">WiFi</string>
@@ -31,8 +31,8 @@
     <string name="btn_wifi_connect">Connect</string>
     <string name="btn_scan_qr">Scan QR code</string>
     <string name="wifi_hint">On the PC open the Phone panel, pick "WiFi · local network" and open the link: it shows the address and a QR code.</string>
-    <string name="scan_prompt">Point the camera at the QR code in the lab's Phone panel</string>
-    <string name="msg_bad_address">Type the PC's address as shown in the Phone panel, e.g. 192.168.1.5:7331</string>
+    <string name="scan_prompt">Point the camera at the QR code in the lab\'s Phone panel</string>
+    <string name="msg_bad_address">Type the PC\'s address as shown in the Phone panel, e.g. 192.168.1.5:7331</string>
     <string name="msg_bad_qr">That QR code is not a lab address: %1$s</string>
     <string name="picker_named">“%1$s” — %2$s</string>
     <string name="status_lost">Connection lost: %1$s</string>
