@@ -13,7 +13,8 @@
 import { ipcMain, shell, type WebContents } from 'electron';
 import { spawn } from 'node:child_process';
 import { SerialPort } from 'serialport';
-import { IPC, type PhoneLinkState, type PhonePort } from '../shared/ipc';
+import type { BleScanner } from './bleScan';
+import { IPC, type PhoneLinkState, type PhonePort, type PhoneScanState } from '../shared/ipc';
 import { WIFI_PATH, WIFI_PORT, WifiLink } from './wifiLink';
 
 let port: SerialPort | null = null;
@@ -93,7 +94,22 @@ async function openPhonePort(path: string, wc: WebContents): Promise<PhoneLinkSt
   return state;
 }
 
-export function registerPhoneLinkIpc(cancelPick: () => void): void {
+export function registerPhoneLinkIpc(cancelPick: () => void, scanner: BleScanner): void {
+  ipcMain.handle(IPC.phoneScan, (e, on: unknown) => {
+    if (!on) {
+      scanner.stop();
+      return { running: false, error: null } satisfies PhoneScanState;
+    }
+    const wc = e.sender;
+    return scanner.start({
+      onRssi: (r) => {
+        if (!wc.isDestroyed()) wc.send(IPC.phoneRssi, r);
+      },
+      onEnd: (s) => {
+        if (!wc.isDestroyed()) wc.send(IPC.phoneScanEnd, s);
+      },
+    });
+  });
   ipcMain.handle(IPC.phonePorts, () => listPhonePorts());
   ipcMain.handle(IPC.phoneOpen, (e, path: unknown) => {
     if (typeof path !== 'string' || !/^(COM\d{1,3}|\/dev\/[\w.-]+|wifi:)$/.test(path)) throw new TypeError('phone: bad port');

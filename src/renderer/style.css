@@ -714,3 +714,8 @@ button.danger:hover { background: #7f1d1d; }
 .sch-preview text { font-size: 9px; }
 .sch-doc { background: transparent; }
 .diagram .sch-edit-btn { margin: 6px 0 2px; }
+
+.phone-signal.dim {
+  font-weight: normal;
+  opacity: 0.8;
+}

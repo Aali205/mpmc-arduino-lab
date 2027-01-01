@@ -29,6 +29,8 @@ const HB_TIMEOUT_MS = 6000;
 /** the port dropdown entry that is the WiFi link (see src/main/wifiLink.ts) */
 const WIFI_PATH = 'wifi:';
 const RSSI_KEY = 'mpmc.phone.rssi1m';
+/** no advertisement for this long → the beacon is gone */
+const BEACON_TIMEOUT_MS = 5000;
 
 // --- the slice of Web Bluetooth we use (Chromium, behind the experimental flag) ---
 interface BtAdvertisementEvent extends Event {
@@ -82,6 +84,11 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   let rssi1m = Number(localStorage.getItem(RSSI_KEY) ?? -62);
   let rssi: number | null = null;
   let metres: number | null = null;
+  /** the PC's own beacon scanner (src/main/bleScan.ts): 'fallback' = not on this platform, use Web Bluetooth */
+  let scan: 'off' | 'starting' | 'on' | 'fallback' = 'off';
+  let scanError: string | null = null;
+  let lastRssiAt = 0;
+  let beaconName = '';
   let device: BtDevice | null = null;
   let picking = false;
   let lastSens = 0;
@@ -166,14 +173,42 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
   };
 
   // ------------------------------------------------------------ RSSI → distance
-  const onAdvert = (ev: Event): void => {
-    const r = (ev as BtAdvertisementEvent).rssi;
-    if (typeof r !== 'number') return;
+  const applyRssi = (r: number): void => {
     rssi = rssi === null ? r : rssi * 0.7 + r * 0.3; // smooth the jumpy readings
     // log-distance path loss, exponent 2.2 for a room
     metres = Math.pow(10, (rssi1m - rssi) / 22);
     if (distanceSource === 'signal') setDistance(metres);
     renderSignal();
+  };
+  /** The PC's scanner follows the distance source: on while it is 'signal', off otherwise. */
+  const syncScan = (): void => {
+    if (WEB_DEMO) return;
+    if (distanceSource === 'signal') {
+      if (scan !== 'off') return;
+      scan = 'starting';
+      scanError = null;
+      void bridge.phoneScan(true).then((st) => {
+        if (st.running) scan = 'on';
+        else if (st.error === 'unavailable') scan = 'fallback';
+        else {
+          scan = 'off';
+          scanError = st.error;
+        }
+        render();
+      });
+      return;
+    }
+    if (scan === 'on' || scan === 'starting') void bridge.phoneScan(false);
+    scan = 'off';
+    rssi = null;
+    metres = null;
+    beaconName = '';
+    if (device) stopSignal();
+  };
+  // Web Bluetooth (the fallback where the scanner tool is not available)
+  const onAdvert = (ev: Event): void => {
+    const r = (ev as BtAdvertisementEvent).rssi;
+    if (typeof r === 'number') applyRssi(r);
   };
   const startSignal = async (): Promise<void> => {
     const bt = (navigator as unknown as BtNavigator).bluetooth;
@@ -273,6 +308,7 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     distanceSource = distSel.value as DistanceSource;
     autoSignal = false;
     signalMsg.textContent = '';
+    syncScan();
     render();
   });
   const setExperiment = (e: Experiment): void => {
@@ -286,9 +322,9 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
       distanceSource = 'slider';
       autoSignal = false;
       signalMsg.textContent = '';
-      if (device) stopSignal();
     }
     distSel.value = distanceSource;
+    syncScan();
     render();
   };
   const btnSignal = document.createElement('button');
@@ -351,7 +387,14 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     }
   };
   const renderSignal = (): void => {
-    signal.textContent = rssi === null ? '' : `${Math.round(rssi)} dBm ≈ ${metres!.toFixed(1)} m`;
+    signal.hidden = distanceSource !== 'signal';
+    let text = '';
+    if (rssi !== null) text = `${Math.round(rssi)} dBm ≈ ${metres!.toFixed(1)} m${beaconName ? ` · ${beaconName}` : ''}`;
+    else if (scan === 'starting') text = t('phoneScanStarting');
+    else if (scan === 'on') text = lastRssiAt ? t('phoneBeaconLost') : t('phoneListening');
+    else if (scan === 'off' && scanError) text = `${t('phoneScanFailed')}: ${scanError}`;
+    signal.textContent = text;
+    signal.classList.toggle('dim', rssi === null);
   };
 
   const render = (): void => {
@@ -370,8 +413,8 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     btnSignal.disabled = WEB_DEMO || picking;
     btnCal.textContent = t('phoneCalibrate');
     btnCal.disabled = rssi === null;
-    btnSignal.hidden = btnCal.hidden = distanceSource !== 'signal';
-    signal.hidden = distanceSource !== 'signal';
+    btnCal.hidden = distanceSource !== 'signal';
+    btnSignal.hidden = distanceSource !== 'signal' || scan !== 'fallback';
     const id = hc05();
     target.textContent = id ? `${t('phoneTarget')}: ${targetKind()} (${id})` : t('phoneNoHc05');
     renderWifi();
@@ -404,6 +447,19 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
     if (!s.open) phoneName = '';
     render();
   });
+  bridge.onPhoneRssi((r) => {
+    if (scan !== 'on') return;
+    lastRssiAt = Date.now();
+    if (r.name) beaconName = r.name;
+    applyRssi(r.rssi);
+  });
+  bridge.onPhoneScanEnd((st) => {
+    scan = 'off';
+    scanError = st.error;
+    rssi = null;
+    metres = null;
+    render();
+  });
   // STATE pin of the HC-05 follows the phone; also refresh the status badge as heartbeats come and go
   let wasConnected = false;
   setInterval(() => {
@@ -413,6 +469,13 @@ export function setupPhoneLink(root: HTMLElement, deps: PhoneLinkDeps): PhoneLin
       const id = hc05();
       if (id) deps.host.sendEvent(id, 'connect', c ? 1 : 0);
       render();
+    }
+    // the beacon went quiet (phone app closed, advertising switched off): say so instead of freezing the last distance
+    if (scan === 'on' && rssi !== null && Date.now() - lastRssiAt > BEACON_TIMEOUT_MS) {
+      rssi = null;
+      metres = null;
+      renderSignal();
+      btnCal.disabled = true;
     }
   }, 1000);
   deps.store.onChange(() => {

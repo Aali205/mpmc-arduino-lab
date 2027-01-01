@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, type MpmcBridge, type PhoneLinkState } from '../shared/ipc';
+import { IPC, type MpmcBridge, type PhoneLinkState, type PhoneRssi, type PhoneScanState } from '../shared/ipc';
 
 const bridge: MpmcBridge = {
   compile: (source, fqbn) => ipcRenderer.invoke(IPC.compile, source, fqbn),
@@ -25,6 +25,17 @@ const bridge: MpmcBridge = {
   },
   phoneBluetoothSettings: () => ipcRenderer.invoke(IPC.phoneBluetoothSettings),
   phoneCancelPick: () => ipcRenderer.invoke(IPC.phoneCancelPick),
+  phoneScan: (on) => ipcRenderer.invoke(IPC.phoneScan, on),
+  onPhoneRssi: (cb) => {
+    const fn = (_e: unknown, r: PhoneRssi): void => cb(r);
+    ipcRenderer.on(IPC.phoneRssi, fn);
+    return () => ipcRenderer.off(IPC.phoneRssi, fn);
+  },
+  onPhoneScanEnd: (cb) => {
+    const fn = (_e: unknown, s: PhoneScanState): void => cb(s);
+    ipcRenderer.on(IPC.phoneScanEnd, fn);
+    return () => ipcRenderer.off(IPC.phoneScanEnd, fn);
+  },
 };
 
 contextBridge.exposeInMainWorld('mpmc', bridge);

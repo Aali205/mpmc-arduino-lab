@@ -23,6 +23,10 @@ extraResources:
     to: vendor/arduino-cli
   - from: vendor/arduino-user/libraries
     to: vendor/arduino-user/libraries
+  - from: tools/ble-scan
+    to: vendor/ble-scan
+    filter:
+      - ble-scan.exe
   - from: vendor/arduino-data
     to: vendor/arduino-data
     filter:

@@ -99,6 +99,23 @@ export interface PhoneWifiInfo {
   client: string | null;
 }
 
+/** one advertisement of the phone's Bluetooth LE beacon, seen by the PC's scanner */
+export interface PhoneRssi {
+  /** signal strength in dBm (about -40 close by, -90 far away) */
+  rssi: number;
+  /** the phone's Bluetooth address (random, changes now and then) */
+  address: string;
+  /** the phone's name from the scan response, when it fits */
+  name: string;
+}
+
+/** the PC's beacon scanner after a start/stop request */
+export interface PhoneScanState {
+  running: boolean;
+  /** why it is not running: 'unavailable' (no scanner on this platform), or the scanner's message */
+  error: string | null;
+}
+
 export interface PhoneLinkState {
   open: boolean;
   path: string | null;
@@ -127,6 +144,11 @@ export interface MpmcBridge {
   phoneBluetoothSettings(): Promise<void>;
   /** stop a pending Bluetooth LE device pick (requestDevice) */
   phoneCancelPick(): Promise<void>;
+  /** start/stop the PC's own beacon scanner (Windows); the RSSI stream arrives on onPhoneRssi */
+  phoneScan(on: boolean): Promise<PhoneScanState>;
+  onPhoneRssi(cb: (r: PhoneRssi) => void): () => void;
+  /** the scanner stopped on its own (Bluetooth switched off, adapter gone) */
+  onPhoneScanEnd(cb: (state: PhoneScanState) => void): () => void;
 }
 
 export const IPC = {
@@ -145,6 +167,9 @@ export const IPC = {
   phoneState: 'phone:state',
   phoneBluetoothSettings: 'phone:bt-settings',
   phoneCancelPick: 'phone:cancel-pick',
+  phoneScan: 'phone:scan',
+  phoneRssi: 'phone:rssi',
+  phoneScanEnd: 'phone:scan-end',
 } as const;
 
 export const DEFAULT_EXAM_CONFIG: ExamConfig = {

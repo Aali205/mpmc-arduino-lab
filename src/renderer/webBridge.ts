@@ -54,6 +54,9 @@ function webBridge(): MpmcBridge {
     onPhoneState: () => () => undefined,
     phoneBluetoothSettings: async () => undefined,
     phoneCancelPick: async () => undefined,
+    phoneScan: async () => ({ running: false, error: 'unavailable' }),
+    onPhoneRssi: () => () => undefined,
+    onPhoneScanEnd: () => () => undefined,
   };
 }
 

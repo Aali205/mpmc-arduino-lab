@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { compileSketch, toolchainInfo } from '../compiler/arduinoCli';
 import { IPC } from '../shared/ipc';
 import { registerExamIpc } from './exam';
+import { BleScanner } from './bleScan';
 import { closePhonePort, registerPhoneLinkIpc } from './phoneLink';
 
 // Web Bluetooth's watchAdvertisements() (the phone-distance estimate reads the
@@ -11,10 +12,16 @@ app.commandLine.appendSwitch('enable-experimental-web-platform-features');
 
 /** the pending Web Bluetooth device pick of the renderer (requestDevice), if any */
 let bluetoothPick: ((deviceId: string) => void) | null = null;
+const bleScanner = new BleScanner(process.platform === 'win32' ? bleScanExe() : null);
 
 /** vendor/ sits next to package.json in development and under resources/ when packaged. */
 function vendorDir(): string {
   return app.isPackaged ? join(process.resourcesPath, 'vendor') : join(app.getAppPath(), 'vendor');
+}
+
+/** the beacon scanner: tools/ble-scan in the repo, vendor/ble-scan in the installed app */
+function bleScanExe(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'vendor', 'ble-scan', 'ble-scan.exe') : join(app.getAppPath(), 'tools', 'ble-scan', 'ble-scan.exe');
 }
 
 function createWindow(): void {
@@ -93,7 +100,7 @@ function registerIpc(): void {
   registerPhoneLinkIpc(() => {
     bluetoothPick?.('');
     bluetoothPick = null;
-  });
+  }, bleScanner);
 }
 
 // Development aid only: `MPMC_REMOTE_DEBUG_PORT=9333 npm run dev` lets scripts/smoke-cdp.mjs
@@ -113,6 +120,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  bleScanner.stop();
   void closePhonePort();
   if (process.platform !== 'darwin') app.quit();
 });

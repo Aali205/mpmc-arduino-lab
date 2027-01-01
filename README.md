@@ -120,6 +120,19 @@ are control lines (`@hello`, `@hb`, `@sens …`, `@dist …`, see `android/READM
 RSSI → distance via Web Bluetooth `watchAdvertisements`). The browser demo shows the
 panel disabled.
 
+### The PC finds the phone's beacon by itself (0.12.1)
+
+Experiment 20 no longer needs a *Find phone* click. When an experiment asks for the
+phone's distance, the lab starts its own Bluetooth LE scanner, `tools/ble-scan/ble-scan.exe`
+(a 7 KB C# program on the Windows advertisement watcher, source and build script beside
+it; installed under `resources/vendor/ble-scan`), and every advertisement of the phone's
+beacon arrives as a signal strength in dBm. The panel shows *Listening for the phone
+beacon…*, then `-61 dBm ≈ 1.1 m · <phone name>`, and *Beacon lost* when no advertisement
+came for 5 s (phone app closed or *Advertise for distance* off). Calibrate once with the
+phone 1 m away. On other platforms the Web Bluetooth *Find phone* button remains. PC
+side: `src/main/bleScan.ts`; the reading is still an estimate from signal strength
+(about ±1–2 m in a room): consumer Bluetooth exposes no time-of-flight.
+
 ### WiFi or Bluetooth: two fronts in the phone app (0.12)
 
 The phone app now opens on a question, *How is the Arduino connected to the phone?*,

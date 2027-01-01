@@ -8,7 +8,7 @@
 // experiment end to end (bus, inspector slider), 11 HC-05 Bluetooth via SoftwareSerial,
 // 13 a custom experiment's hand-drawn circuit diagram (editor, drag, wire, save, reopen),
 // 14 a student-made register experiment (dialog, check, reload, edit, bad input, delete),
-// 15 experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light),
+// 15 experiment 20, the phone station (HC-SR04 + HC-05 + I2C LCD + LDR night light; the beacon scanner starts by itself),
 // 16 the WiFi phone link (a TCP "phone" from this script switches the LED of experiment 19),
 // 12 the Registers tab (assemble the multiply program, run, step back, memory edit, check). Screenshots in .tmp/.
 //
@@ -774,6 +774,11 @@ await evaluate(`window.__mpmc.setView('board'); window.__mpmc.selectExperiment(2
 await sleep(300);
 // choosing the phone station opens the phone panel and takes the distance from the phone's signal strength
 const s15panel = await evaluate(`({ shown: !document.getElementById('phone-card').hidden, source: document.querySelectorAll('#phone-card select.phone-select')[1]?.value, msg: document.querySelectorAll('#phone-card .phone-msg')[1]?.textContent ?? '' })`);
+await sleep(700); // the PC's beacon scanner starts by itself
+const s15scan = await evaluate(`(() => { const c = document.getElementById('phone-card'); return { signal: c.querySelector('.phone-signal')?.textContent ?? '', findBtn: [...c.querySelectorAll('button.small')].some(b => !b.hidden && /Find phone/.test(b.textContent)) }; })()`);
+// a real phone advertising next to this PC would now drive the distance: set it by hand for the checks below
+await evaluate(`(() => { const s = document.querySelectorAll('#phone-card select.phone-select')[1]; s.value = 'slider'; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()`);
+await sleep(300);
 await evaluate(`document.getElementById('btn-solution').click(); 0`);
 await sleep(300);
 const s15wiring = await evaluate(`({ parts: document.querySelectorAll('#bench .part').length, wires: document.querySelectorAll('#bench .wire-g').length, title: document.getElementById('exp-title').textContent, kinds: window.__mpmc.store.circuit.parts.map(p => p.kind).sort().join(',') })`);
@@ -784,10 +789,10 @@ await upload((ui) => /Distance: \d/.test(ui.serial));
 await sleep(2500); // LiquidCrystal_I2C::init() sleeps about a second before the first command
 await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.9'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
 await sleep(1200);
-const s15day = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-1)[0], glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+const s15day = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: (document.getElementById('serial').textContent.split(String.fromCharCode(10)).filter(l => /light \\d/.test(l)).slice(-1)[0] ?? '').trim(), glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
 await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.05'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
 await sleep(1200);
-const s15night = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: document.getElementById('serial').textContent.trim().split(String.fromCharCode(10)).slice(-1)[0], glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
+const s15night = await evaluate(`({ lcd: [...document.querySelectorAll('#bench .lcd-text')].map(t => t.textContent.replace(/\\u00a0/g, ' ')), serial: (document.getElementById('serial').textContent.split(String.fromCharCode(10)).filter(l => /light \\d/.test(l)).slice(-1)[0] ?? '').trim(), glow: Number(document.querySelector('#bench .part.led .led-glow')?.style.opacity ?? 0) })`);
 // what the phone would receive: the HC-05 terminal log in the inspector
 await evaluate(`(() => { const id = window.__mpmc.store.circuit.parts.find(p => p.kind === 'hc-05').id; window.__mpmc.store.select({ kind: 'part', id }); return 0; })()`);
 await sleep(400);
@@ -803,9 +808,11 @@ await screenshot('.tmp/smoke-phone-station.png');
 await evaluate(`document.getElementById('btn-stop').click(); 0`);
 await evaluate(`(() => { const r = document.getElementById('room-light'); r.value = '0.8'; r.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`);
 await sleep(300);
-console.log('scenario 15:', JSON.stringify({ ...s15wiring, panel: s15panel, check: s15check, day: s15day, night: s15night, phone: s15phone.trim().split(String.fromCharCode(10)).slice(-2), off: { glow: s15off.glow, lcd: s15off.lcd }, auto: s15auto.glow }));
+console.log('scenario 15:', JSON.stringify({ ...s15wiring, scan: s15scan, panel: s15panel, check: s15check, day: s15day, night: s15night, phone: s15phone.trim().split(String.fromCharCode(10)).slice(-2), off: { glow: s15off.glow, lcd: s15off.lcd }, auto: s15auto.glow }));
 const checks15 = {
   signalSource: s15panel.shown === true && s15panel.source === 'signal' && /Advertise for distance|الإعلان للمسافة/.test(s15panel.msg),
+  // the PC's own scanner runs without a click: "Listening…" (or a reading, or "Beacon lost"), never the Web Bluetooth button
+  autoScan: /Listening|dBm|Beacon lost/.test(s15scan.signal) && s15scan.findBtn === false,
   phoneLedOff: s15off.glow < 0.1 && /OFF/.test(s15off.lcd[1] ?? '') && /LED mode: off/.test(s15off.log),
   phoneLedAuto: s15auto.glow > 0.3 && /LED mode: auto/.test(s15auto.log),
   solutionPlaced: s15wiring.parts === 7 && s15wiring.wires === 17 && /HC-SR04|phone|Phone/.test(s15wiring.title) && s15wiring.kinds === 'hc-05,hc-sr04,lcd1602-i2c,ldr,led,resistor,resistor',
