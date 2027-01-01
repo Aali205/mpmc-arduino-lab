@@ -120,7 +120,7 @@ are control lines (`@hello`, `@hb`, `@sens …`, `@dist …`, see `android/READM
 RSSI → distance via Web Bluetooth `watchAdvertisements`). The browser demo shows the
 panel disabled.
 
-### The PC finds the phone's beacon by itself (0.12.1)
+### The PC finds the phone's beacon by itself (0.12.1, 0.12.2)
 
 Experiment 20 no longer needs a *Find phone* click. When an experiment asks for the
 phone's distance, the lab starts its own Bluetooth LE scanner, `tools/ble-scan/ble-scan.exe`

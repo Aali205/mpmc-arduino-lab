@@ -45,6 +45,7 @@ static class Program
 
     static int Run(string[] args)
     {
+        Console.OutputEncoding = System.Text.Encoding.UTF8; // phone names in Arabic travel intact
         var uuid = args.Length > 0 ? args[0] : "4d504d43-4c61-4b00-8000-000000000001";
         Guid service;
         if (!Guid.TryParse(uuid, out service))
