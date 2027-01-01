@@ -17,11 +17,33 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
 
 static class Program
 {
     static int Main(string[] args)
+    {
+        // never a "has stopped working" dialog (it would hang a machine without Bluetooth): report and leave
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+        {
+            Console.WriteLine("#error " + (e.ExceptionObject is Exception ? ((Exception)e.ExceptionObject).Message : "crash"));
+            Console.Out.Flush();
+            Environment.Exit(2);
+        };
+        try
+        {
+            return Run(args);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("#error " + ex.Message);
+            Console.Out.Flush();
+            return 2;
+        }
+    }
+
+    static int Run(string[] args)
     {
         var uuid = args.Length > 0 ? args[0] : "4d504d43-4c61-4b00-8000-000000000001";
         Guid service;
@@ -29,6 +51,21 @@ static class Program
         {
             Console.WriteLine("#error bad service uuid");
             return 1;
+        }
+        // a PC without a Bluetooth LE radio: say so at once instead of waiting for a watcher that never starts
+        BluetoothAdapter adapter = null;
+        try
+        {
+            var op = BluetoothAdapter.GetDefaultAsync();
+            var deadline = DateTime.Now.AddSeconds(5);
+            while (op.Status == Windows.Foundation.AsyncStatus.Started && DateTime.Now < deadline) Thread.Sleep(50);
+            if (op.Status == Windows.Foundation.AsyncStatus.Completed) adapter = op.GetResults();
+        }
+        catch (Exception) { }
+        if (adapter == null || !adapter.IsLowEnergySupported)
+        {
+            Console.WriteLine("#error no Bluetooth LE adapter");
+            return 2;
         }
         var beacons = new HashSet<ulong>();          // addresses seen with our service UUID
         var names = new Dictionary<ulong, string>(); // their names (from the scan response)
@@ -81,6 +118,10 @@ static class Program
             Console.WriteLine("#error Bluetooth is off or not available");
             return 2;
         }
+        // leave even if Stop() hangs
+        var leave = new Thread(() => { Thread.Sleep(2000); Environment.Exit(0); });
+        leave.IsBackground = true;
+        leave.Start();
         w.Stop();
         Thread.Sleep(100);
         return 0;

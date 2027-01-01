@@ -28,30 +28,46 @@ describe('ble-scan lines', () => {
 });
 
 describe.runIf(onWindows)('ble-scan.exe', () => {
-  it('starts, reports its status and exits when stdin closes', async () => {
+  /** runs the tool for a moment; resolves with its output and exit code (a machine without Bluetooth LE answers "#error", exit 2) */
+  const runTool = async (ms: number): Promise<{ out: string; code: number | null }> => {
     const child = spawn(exe, [PHONE_SERVICE_UUID], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let out = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d: string) => (out += d));
-    await new Promise((r) => setTimeout(r, 1500));
+    const exited = new Promise<number | null>((r) => child.on('exit', r));
+    await Promise.race([exited, new Promise((r) => setTimeout(r, ms))]);
     child.stdin.end();
-    const code = await new Promise<number | null>((r) => child.on('exit', r));
-    // 0: stopped by us; 2: no Bluetooth adapter (CI runners) — both are the tool working
-    expect([0, 2]).toContain(code);
-    expect(out).toMatch(/^#status (Started|Created|Aborted)/m);
-    for (const line of out.split(/\r?\n/)) if (line && !line.startsWith('#')) expect(parseScanLine(line)).not.toBeNull();
-  }, 15000);
+    const code = await Promise.race([exited, new Promise<null>((r) => setTimeout(() => (child.kill(), r(null)), 6000))]);
+    return { out, code };
+  };
 
-  it('BleScanner wraps the tool: start, stop, no end event on stop()', async () => {
+  it('starts, reports its status and exits when stdin closes', async () => {
+    const { out, code } = await runTool(1500);
+    expect([0, 2]).toContain(code); // 0: stopped by us; 2: no Bluetooth LE adapter (CI runners)
+    expect(out).toMatch(/^#(status (Started|Created|Aborted)|error )/m);
+    for (const line of out.split(/\r?\n/)) if (line && !line.startsWith('#')) expect(parseScanLine(line)).not.toBeNull();
+  }, 20000);
+
+  it('BleScanner wraps the tool: start, stop, and an end event only when the tool stops on its own', async () => {
+    const probe = await runTool(1000);
+    const hasRadio = probe.code === 0;
     const s = new BleScanner(exe);
     expect(s.available).toBe(true);
-    let ended = false;
-    const st = s.start({ onRssi: () => undefined, onEnd: () => (ended = true) });
+    let ended: { error: string | null } | null = null;
+    const st = s.start({ onRssi: () => undefined, onEnd: (e) => (ended = e) });
     expect(st.running).toBe(true);
-    await new Promise((r) => setTimeout(r, 800));
-    s.stop();
-    await new Promise((r) => setTimeout(r, 800));
-    expect(s.running).toBe(false);
-    expect(ended).toBe(false);
-  }, 15000);
+    await new Promise((r) => setTimeout(r, 1200));
+    if (hasRadio) {
+      expect(s.running).toBe(true);
+      s.stop();
+      await new Promise((r) => setTimeout(r, 1200));
+      expect(s.running).toBe(false);
+      expect(ended).toBeNull(); // stopped by us: no end event
+    } else {
+      expect(s.running).toBe(false); // the tool left by itself and said why
+      expect(ended).not.toBeNull();
+      expect(ended!.error).toMatch(/Bluetooth/);
+      s.stop();
+    }
+  }, 20000);
 });
